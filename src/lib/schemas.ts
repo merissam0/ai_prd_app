@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "./limits";
+
+// "custom" arrives in a later slice (it needs user_settings).
+export const PERSONAS = ["cto", "customer", "engineer"] as const;
+export type Persona = (typeof PERSONAS)[number];
+
+export const PERSONA_LABELS: Record<Persona, string> = {
+  cto: "Skeptical CTO",
+  customer: "Customer",
+  engineer: "Engineer",
+};
+
+export const credentialsSchema = z.object({
+  email: z.email("Enter a valid email address.").max(254),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters.")
+    .max(72, "Password must be at most 72 characters."),
+});
+
+export const newPrdSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Give the PRD a title.")
+    .max(MAX_TITLE_CHARS, `Title must be at most ${MAX_TITLE_CHARS} characters.`),
+  content: z
+    .string()
+    .trim()
+    .min(1, "Paste your PRD.")
+    .max(MAX_PRD_CHARS, `PRD must be at most ${MAX_PRD_CHARS.toLocaleString()} characters.`),
+  persona: z.enum(PERSONAS),
+});
+
+export const messageSchema = z.object({
+  prdId: z.uuid(),
+  content: z
+    .string()
+    .trim()
+    .min(1, "Type a message.")
+    .max(MAX_MESSAGE_CHARS, `Message must be at most ${MAX_MESSAGE_CHARS.toLocaleString()} characters.`),
+});
+
+export type FormState = {
+  error?: string;
+  /** Echoed back so a failed submit doesn't wipe what the user typed. */
+  values?: Record<string, string>;
+};

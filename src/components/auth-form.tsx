@@ -1,0 +1,64 @@
+"use client";
+
+import Link from "next/link";
+import { useActionState } from "react";
+import { signIn, signUp } from "@/app/auth-actions";
+import { SubmitButton } from "@/components/submit-button";
+import type { FormState } from "@/lib/schemas";
+
+const input =
+  "mt-1 w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+
+export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
+  const [state, action] = useActionState<FormState, FormData>(
+    mode === "signin" ? signIn : signUp,
+    {},
+  );
+  const isSignIn = mode === "signin";
+
+  return (
+    <div className="mx-auto max-w-sm">
+      <h1 className="text-2xl font-semibold tracking-tight">
+        {isSignIn ? "Sign in" : "Create your account"}
+      </h1>
+      <form action={action} className="mt-6 space-y-4">
+        <label className="block text-sm font-medium">
+          Email
+          <input
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            defaultValue={state.values?.email}
+            className={input}
+          />
+        </label>
+        <label className="block text-sm font-medium">
+          Password
+          <input
+            name="password"
+            type="password"
+            autoComplete={isSignIn ? "current-password" : "new-password"}
+            minLength={isSignIn ? undefined : 8}
+            required
+            className={input}
+          />
+        </label>
+        {state.error && (
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            {state.error}
+          </p>
+        )}
+        <SubmitButton pendingText={isSignIn ? "Signing in…" : "Creating account…"}>
+          {isSignIn ? "Sign in" : "Sign up"}
+        </SubmitButton>
+      </form>
+      <p className="mt-6 text-sm text-zinc-500">
+        {isSignIn ? "New here? " : "Already have an account? "}
+        <Link href={isSignIn ? "/signup" : "/login"} className="underline">
+          {isSignIn ? "Create an account" : "Sign in"}
+        </Link>
+      </p>
+    </div>
+  );
+}

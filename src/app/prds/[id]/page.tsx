@@ -1,0 +1,91 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { deletePrdAction } from "@/app/prds/actions";
+import { MessageForm } from "@/components/message-form";
+import { OpeningReviewButton } from "@/components/opening-review-button";
+import { getLatestVersion, getPrd, listMessages } from "@/lib/data";
+import { PERSONA_LABELS } from "@/lib/schemas";
+
+export default function PrdPage({ params }: PageProps<"/prds/[id]">) {
+  return (
+    <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+      <Thread params={params} />
+    </Suspense>
+  );
+}
+
+async function Thread({ params }: { params: PageProps<"/prds/[id]">["params"] }) {
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  // null when it doesn't exist OR belongs to another user: both look identical to the visitor.
+  const prd = await getPrd(id);
+  if (!prd) notFound();
+  const [version, messages] = await Promise.all([getLatestVersion(id), listMessages(id)]);
+  if (!version) notFound();
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{prd.title}</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Reviewer lens: {PERSONA_LABELS[prd.persona]} · PRD version {version.version_number}
+          </p>
+        </div>
+        <details className="relative text-sm">
+          <summary className="cursor-pointer list-none rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
+            Delete
+          </summary>
+          <form
+            action={deletePrdAction}
+            className="absolute right-0 z-10 mt-2 w-64 rounded-md border border-zinc-300 bg-white p-3 shadow dark:border-zinc-700 dark:bg-zinc-950"
+          >
+            <input type="hidden" name="prdId" value={prd.id} />
+            <p className="mb-2">Delete this PRD and its whole conversation? This cannot be undone.</p>
+            <button type="submit" className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700">
+              Yes, delete
+            </button>
+          </form>
+        </details>
+      </div>
+
+      <details className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+        <summary className="cursor-pointer px-4 py-2 text-sm font-medium">Show PRD text</summary>
+        <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-t border-zinc-200 p-4 font-mono text-xs dark:border-zinc-800">
+          {version.content}
+        </pre>
+      </details>
+
+      <div className="space-y-4">
+        {messages.length === 0 ? (
+          <OpeningReviewButton prdId={prd.id} />
+        ) : (
+          messages.map((m) => (
+            <div
+              key={m.id}
+              className={
+                m.role === "user"
+                  ? "ml-auto max-w-[85%] rounded-lg bg-zinc-100 px-4 py-3 text-sm dark:bg-zinc-900"
+                  : "max-w-[95%] rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800"
+              }
+            >
+              <p className="whitespace-pre-wrap">{m.content}</p>
+              {m.role === "assistant" && m.model && (
+                <p className="mt-2 text-xs text-zinc-500">
+                  {m.model}
+                  {m.prompt_tokens != null && m.completion_tokens != null
+                    ? ` · ${m.prompt_tokens.toLocaleString()} in / ${m.completion_tokens.toLocaleString()} out tokens`
+                    : ""}
+                </p>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      {messages.length > 0 && <MessageForm prdId={prd.id} />}
+    </div>
+  );
+}
