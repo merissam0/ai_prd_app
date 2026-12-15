@@ -1,6 +1,6 @@
-# PRD Review: plan (v2, chat-based, approved 2026-12-15)
+# ai_prd_app: plan (v2, chat-based, approved 2026-12-15)
 
-Working name: **PRD Review** (rename freely).
+Project name: **ai_prd_app**.
 
 ## What it is
 A signed-in PM pastes a mostly-complete PRD, then **chats with an AI reviewer** about it. The server calls an
