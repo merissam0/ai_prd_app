@@ -21,13 +21,14 @@ export type StoredMessage = {
   created_at: string;
 };
 
+const PRD_COLUMNS = "id, title, persona, created_at";
 const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, created_at";
 
 export async function listPrds(): Promise<PrdSummary[]> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("prds")
-    .select("id, title, persona, created_at")
+    .select(PRD_COLUMNS)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`listPrds failed: ${error.code}`);
   return data as PrdSummary[];
@@ -42,7 +43,7 @@ export async function getPrdWithLatestVersion(
 ): Promise<{ prd: PrdSummary; version: PrdVersion } | null> {
   const { supabase } = await requireUser();
   const [prdResult, versionResult] = await Promise.all([
-    supabase.from("prds").select("id, title, persona, created_at").eq("id", prdId).maybeSingle(),
+    supabase.from("prds").select(PRD_COLUMNS).eq("id", prdId).maybeSingle(),
     supabase
       .from("prd_versions")
       .select("id, version_number, content")

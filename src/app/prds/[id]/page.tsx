@@ -36,7 +36,10 @@ async function Thread({
   const { prd, version } = found;
 
   const { review } = await searchParams;
-  const reviewNotice = typeof review === "string" ? REVIEW_NOTICES[review] : undefined;
+  // Own keys only: a plain-object lookup would turn ?review=__proto__ or ?review=constructor into a
+  // non-string value, which React cannot render.
+  const reviewNotice =
+    typeof review === "string" && Object.hasOwn(REVIEW_NOTICES, review) ? REVIEW_NOTICES[review] : undefined;
 
   return (
     <div className="space-y-6">

@@ -118,3 +118,13 @@ Still to do:
 - **Cleanup:** dropped the unused `messages_user_id_created_at_idx`; skip the extra query on short threads; the stale `?review=` notice is
   cleared after a retry.
 - **Deferred:** Vercel function duration (`maxDuration`) is handled in the deploy step.
+
+### After the third code review (`docs/reviews/2026-12-15-pr1-ai-code-review-3.md`)
+- Fixed: `?review=` accepts only known keys (a crafted value such as `__proto__` crashed the page); only `limit` or `unavailable`
+  can reach that parameter; one shared column list for PRD queries.
+- **Known limitations (deferred on purpose):**
+  - Two tabs submitting the opening review within the same few seconds can both pass the "no review yet" check, costing one extra
+    paid call and saving a second review. Fix when needed: a flag column plus a partial unique index on `messages` (another migration).
+  - If saving a reply fails after the paid call, the reply is lost and the reservation stays used.
+  - The 50-PRD limit is checked before the insert, so parallel submits can slightly exceed it.
+  - No automated tests yet for the context-window logic; add with the Playwright and cross-user tests.
