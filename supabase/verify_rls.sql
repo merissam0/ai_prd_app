@@ -32,3 +32,12 @@ from pg_policies
 where schemaname = 'public'
 group by tablename
 order by tablename;
+
+-- 6) reserve_ai_reply: anon must NOT be able to run it, authenticated must (expect false, true).
+select
+  has_function_privilege('anon', 'public.reserve_ai_reply(text)', 'execute')          as anon_can_execute,
+  has_function_privilege('authenticated', 'public.reserve_ai_reply(text)', 'execute') as authenticated_can_execute;
+
+-- 7) ai_usage should have only user_id, model, id, created_at (token columns were dropped).
+select column_name from information_schema.columns
+where table_schema = 'public' and table_name = 'ai_usage' order by ordinal_position;

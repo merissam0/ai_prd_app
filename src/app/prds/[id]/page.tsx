@@ -10,7 +10,6 @@ import { PERSONA_LABELS } from "@/lib/schemas";
 const REVIEW_NOTICES: Record<string, string> = {
   limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
   unavailable: "Your PRD was saved, but the AI reviewer was unavailable. Run the opening review again below.",
-  notfound: "That PRD could not be found.",
 };
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {

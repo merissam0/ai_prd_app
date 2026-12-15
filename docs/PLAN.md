@@ -29,7 +29,7 @@ User: a PM with a near-final PRD. Job: find holes before reviewers do, by arguin
 - `messages` (id, user_id, prd_id, version_id, role, persona, content, model, prompt_tokens, completion_tokens, created_at)
   - `version_id` = the PRD version that was in context when the message was sent.
 - `user_settings` (user_id pk, default_persona, custom_rubric)
-- `ai_usage` (id, user_id, model, prompt_tokens, completion_tokens, created_at): insert-only, no FK to PRDs. Added after code review (see below).
+- `ai_usage` (id, user_id, model, created_at): insert-only, no FK to PRDs. Added after code review (see below). Written only by `reserve_ai_reply()`.
 Separate select/insert/update/delete policies per table.
 Dropped from v1: structured scorecards and the version-compare view.
 
@@ -104,5 +104,17 @@ Still to do:
 - **`<prd` tags inside a PRD are neutralised** before the text goes into the prompt. A mitigation only.
 - **Opening-review failures are explained** on the thread page (`?review=limit|unavailable`) instead of being swallowed.
 - **Sign-up "check your email" is a neutral notice**, not a red error.
-- **Known and deferred:** two simultaneous sends can overshoot the cap by a few replies (no lock; revisit with streaming).
-  `createPrd` is two inserts, not one transaction (an orphan is logged if cleanup fails).
+- **Known and deferred:** `createPrd` is two inserts, not one transaction (an orphan is logged if cleanup fails).
+
+### Changes after the second code review (`docs/reviews/2026-12-15-pr1-ai-code-review-2.md`)
+- **Atomic cap.** `reserve_ai_reply()` (migration `20261215020000`) counts and inserts under a per-user advisory lock, called
+  before the AI call. This replaces the earlier check-then-act and closes the concurrent-send race. A failed AI call still counts as an
+  attempt. The cap (40) is hardcoded in the function; the token columns on `ai_usage` were dropped (tokens live on `messages`).
+- **Opening review can only run on an empty thread** (enforced in `replyInThread`, not just hidden in the UI).
+- **User message and reply are saved in one insert**, with explicit timestamps, so a thread never gains an unanswered user message.
+- **At most 50 PRDs per user.**
+- **Sign-in checks presence only**, so accounts with short or long passwords can still sign in.
+- **Tolerant parsing of OpenRouter `usage`**, so a billed reply is never discarded.
+- **Cleanup:** dropped the unused `messages_user_id_created_at_idx`; skip the extra query on short threads; the stale `?review=` notice is
+  cleared after a retry.
+- **Deferred:** Vercel function duration (`maxDuration`) is handled in the deploy step.

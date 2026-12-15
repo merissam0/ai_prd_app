@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { ChatError, replyInThread } from "@/lib/chat";
-import { createPrd, deletePrd } from "@/lib/data";
+import { countPrds, createPrd, deletePrd } from "@/lib/data";
+import { MAX_PRDS_PER_USER } from "@/lib/limits";
 import { messageSchema, newPrdSchema, type FormState } from "@/lib/schemas";
 import { z } from "zod";
 
@@ -21,6 +22,9 @@ export async function createPrdAction(_prev: FormState, formData: FormData): Pro
   const parsed = newPrdSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: raw };
 
+  if ((await countPrds()) >= MAX_PRDS_PER_USER) {
+    return { error: `You can keep up to ${MAX_PRDS_PER_USER} PRDs. Delete one to add another.`, values: raw };
+  }
   const prdId = await createPrd(parsed.data);
 
   // The PRD is saved either way. If the opening review fails, the thread page explains why
@@ -45,12 +49,14 @@ export async function requestOpeningReviewAction(prdId: string): Promise<FormSta
   try {
     await replyInThread(prdId);
   } catch (err) {
+    // Double-click or second tab: the review is already there. Just show it.
+    if (err instanceof ChatError && err.code === "exists") redirect(`/prds/${prdId}`);
     if (err instanceof ChatError) return { error: err.userMessage };
     console.error("[prd] opening review failed:", err);
     return { error: "Something went wrong. Please try again." };
   }
-  revalidatePath(`/prds/${prdId}`);
-  return {};
+  // Redirect (not revalidate) so a stale ?review= notice leaves the URL.
+  redirect(`/prds/${prdId}`);
 }
 
 export async function sendMessageAction(_prev: FormState, formData: FormData): Promise<FormState> {

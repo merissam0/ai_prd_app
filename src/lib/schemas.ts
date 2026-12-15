@@ -19,6 +19,12 @@ export const credentialsSchema = z.object({
     .max(72, "Password must be at most 72 characters."),
 });
 
+/** Sign-in checks presence only. Length rules apply when choosing a password, not when using one. */
+export const signInSchema = z.object({
+  email: z.string().min(1).max(254),
+  password: z.string().min(1).max(1000),
+});
+
 export const newPrdSchema = z.object({
   title: z
     .string()
