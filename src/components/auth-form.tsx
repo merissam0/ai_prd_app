@@ -49,6 +49,11 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             {state.error}
           </p>
         )}
+        {state.notice && (
+          <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
+            {state.notice}
+          </p>
+        )}
         <SubmitButton pendingText={isSignIn ? "Signing in…" : "Creating account…"}>
           {isSignIn ? "Sign in" : "Sign up"}
         </SubmitButton>

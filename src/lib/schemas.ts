@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "./limits";
+import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "@/lib/limits";
 
 // "custom" arrives in a later slice (it needs user_settings).
 export const PERSONAS = ["cto", "customer", "engineer"] as const;
@@ -44,6 +44,8 @@ export const messageSchema = z.object({
 
 export type FormState = {
   error?: string;
+  /** A non-error message (for example "check your email"), rendered neutrally. */
+  notice?: string;
   /** Echoed back so a failed submit doesn't wipe what the user typed. */
   values?: Record<string, string>;
 };

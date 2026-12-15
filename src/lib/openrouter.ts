@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { MAX_REPLY_TOKENS } from "./limits";
+import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 

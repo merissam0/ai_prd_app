@@ -29,12 +29,13 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 ## How the AI feature works
 
 - The LLM is called **only on the server**, in `src/lib/openrouter.ts` (it imports `server-only`, so it cannot be bundled into the browser). The key is `OPENROUTER_API_KEY` in `.env.local`; the model slug is `OPENROUTER_MODEL`.
-- `src/lib/chat.ts` builds each request: system prompt (reviewer lens + the latest PRD version inside `<prd>` tags, treated as data) + the last 20 saved messages + the new message. It enforces a per-user daily reply cap before calling OpenRouter.
-- Each reply is saved with its model and token counts.
+- `src/lib/chat.ts` builds each request: system prompt (reviewer lens + the latest PRD version inside `<prd>` tags) + the opening review (always pinned) + the last 20 saved messages + the new message. It enforces a per-user daily reply cap before calling OpenRouter.
+- The PRD is untrusted text. `src/lib/prompts.ts` neutralises `<prd` / `</prd` inside it and the prompt tells the model to treat it as data. That is a mitigation, not a guarantee: the model is only asked to comply.
+- Each reply is saved with its model and token counts. The daily cap counts rows in `ai_usage`, an insert-only table with no link to PRDs, so deleting a PRD cannot reset a user's usage.
 
 ## Data and security rules
 
-- Tables: `prds`, `prd_versions`, `messages`, `user_settings`. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
+- Tables: `prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
 - Every table has RLS enabled with owner-scoped policies `to authenticated` using `(select auth.uid()) = user_id`, and an index on `user_id`. Child tables use composite foreign keys `(parent_id, user_id)` so a row can only point at a parent the same user owns.
 - All database access goes through `src/lib/data.ts` (`server-only`). Each function calls `requireUser()` (`src/lib/auth.ts`, uses `getUser()`) first and queries as the signed-in user. **The service_role key is never used.** Only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key are exposed to the browser.
 - `src/proxy.ts` redirects signed-out visitors to `/login`. That is a convenience, not the security boundary: data functions and Server Actions re-check the user, and RLS is the final lock.

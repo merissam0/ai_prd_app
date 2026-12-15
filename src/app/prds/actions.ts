@@ -21,15 +21,22 @@ export async function createPrdAction(_prev: FormState, formData: FormData): Pro
   const parsed = newPrdSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: raw };
 
-  const { prdId } = await createPrd(parsed.data);
+  const prdId = await createPrd(parsed.data);
 
-  // The PRD is saved either way. If the opening review fails, the thread page offers a retry.
+  // The PRD is saved either way. If the opening review fails, the thread page explains why
+  // (via ?review=<code>) and offers a retry.
+  let failure: string | null = null;
   try {
     await replyInThread(prdId);
   } catch (err) {
-    if (!(err instanceof ChatError)) console.error("[prd] opening review failed:", err);
+    if (err instanceof ChatError) {
+      failure = err.code;
+    } else {
+      console.error("[prd] opening review failed:", err);
+      failure = "unavailable";
+    }
   }
-  redirect(`/prds/${prdId}`);
+  redirect(failure ? `/prds/${prdId}?review=${failure}` : `/prds/${prdId}`);
 }
 
 export async function requestOpeningReviewAction(prdId: string): Promise<FormState> {
@@ -66,7 +73,6 @@ export async function sendMessageAction(_prev: FormState, formData: FormData): P
 export async function deletePrdAction(formData: FormData) {
   await requireUser();
   const id = z.uuid().safeParse(formData.get("prdId"));
-  if (!id.success) return;
-  await deletePrd(id.data);
+  if (id.success) await deletePrd(id.data);
   redirect("/");
 }

@@ -27,7 +27,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   }
   if (!data.session) {
     // Happens when "Confirm email" is on: no session until the link is clicked.
-    return { error: "Check your email to confirm your account, then sign in.", values: { email: parsed.data.email } };
+    return { notice: "Check your email to confirm your account, then sign in.", values: { email: parsed.data.email } };
   }
   redirect("/");
 }

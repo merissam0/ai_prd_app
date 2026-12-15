@@ -29,6 +29,7 @@ User: a PM with a near-final PRD. Job: find holes before reviewers do, by arguin
 - `messages` (id, user_id, prd_id, version_id, role, persona, content, model, prompt_tokens, completion_tokens, created_at)
   - `version_id` = the PRD version that was in context when the message was sent.
 - `user_settings` (user_id pk, default_persona, custom_rubric)
+- `ai_usage` (id, user_id, model, prompt_tokens, completion_tokens, created_at): insert-only, no FK to PRDs. Added after code review (see below).
 Separate select/insert/update/delete policies per table.
 Dropped from v1: structured scorecards and the version-compare view.
 
@@ -94,3 +95,14 @@ Still to do:
 - Bonus: turn the throwaway cross-user check into a committed automated test. Playwright for the AI feature.
 - Housekeeping: delete the 3 test users from Supabase (Authentication > Users). Silence the stray-lockfile warning
   with `turbopack.root`.
+
+### Changes after the first code review (PR #1, `docs/reviews/2026-12-15-pr1-ai-code-review.md`)
+- **Daily cap moved to `ai_usage`.** It used to count assistant rows in `messages`, which cascade-delete with the PRD, so a user at
+  the cap could delete the PRD and reset it. `ai_usage` has no foreign key to PRDs and no update or delete policy. Migration
+  `20261215010000_ai_usage.sql`. Replies made before this migration are not backfilled.
+- **Opening review is pinned** at the front of the context for long threads, then the last 20 messages.
+- **`<prd` tags inside a PRD are neutralised** before the text goes into the prompt. A mitigation only.
+- **Opening-review failures are explained** on the thread page (`?review=limit|unavailable`) instead of being swallowed.
+- **Sign-up "check your email" is a neutral notice**, not a red error.
+- **Known and deferred:** two simultaneous sends can overshoot the cap by a few replies (no lock; revisit with streaming).
+  `createPrd` is two inserts, not one transaction (an orphan is logged if cleanup fails).

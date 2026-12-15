@@ -1,5 +1,5 @@
 import "server-only";
-import type { Persona } from "./schemas";
+import type { Persona } from "@/lib/schemas";
 
 const BASE = `You are a reviewer helping a product manager stress-test a nearly finished PRD before it goes to review.
 - Be specific. Quote the PRD text you are criticizing, then say what is wrong and how to fix it.
@@ -15,8 +15,17 @@ const LENSES: Record<Persona, string> = {
     "Your lens: an engineer who must build this. Probe ambiguity, missing edge cases, unclear requirements, data and API implications, and anything you would have to ask the PM before starting.",
 };
 
+/**
+ * Stops PRD text from closing or reopening the <prd> wrapper (for example a PRD that contains
+ * "</prd>" followed by fake instructions). This is a mitigation, not a guarantee: the model is still
+ * only *asked* to treat the PRD as data, and the worst case affects only the author's own session.
+ */
+function neutraliseTags(text: string) {
+  return text.replace(/<(\s*\/?\s*)prd/gi, "&lt;$1prd");
+}
+
 export function systemPrompt(persona: Persona, prdContent: string, version: number) {
-  return `${BASE}\n\n${LENSES[persona]}\n\n<prd version="${version}">\n${prdContent}\n</prd>`;
+  return `${BASE}\n\n${LENSES[persona]}\n\n<prd version="${version}">\n${neutraliseTags(prdContent)}\n</prd>`;
 }
 
 export const OPENING_INSTRUCTION =
