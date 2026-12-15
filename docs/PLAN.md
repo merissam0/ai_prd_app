@@ -42,12 +42,14 @@ Dropped from v1: structured scorecards and the version-compare view.
 - Auth errors logged server-side by code, generic messages shown to users.
 
 ## Phases
-1. Plan (this file) -> approval.
-2. Scaffold into the empty folder, `git init`, first commit, `.gitignore` for `.env*` (keep `.env.example`), `.vercel`.
+Status as of 2026-12-15: phases 1 to 4 done, phase 5 next. See "Status and decisions made while building" at the bottom.
+
+1. Plan (this file) -> approval. DONE
+2. DONE. Scaffold into the empty folder, `git init`, first commit, `.gitignore` for `.env*` (keep `.env.example`), `.vercel`.
    Keep generated AGENTS.md, add an app section below it. Create GitHub repo.
-3. Supabase setup (you act in the dashboard): create project, keys into `.env.local`, disable Confirm email for dev,
+3. DONE. Supabase setup (you act in the dashboard): create project, keys into `.env.local`, disable Confirm email for dev,
    apply migrations via the SQL Editor.
-4. Thin vertical slice: sign up -> paste PRD -> AI opening review -> one follow-up -> reload and see history.
+4. DONE. Thin vertical slice: sign up -> paste PRD -> AI opening review -> one follow-up -> reload and see history.
    Two-user RLS check.
 5. Features, each on its own branch and PR: streaming, personas and custom rubric, versions, usage and model display.
 6. Security scan, then ai-code-reviewer on a PR (record the report), README, deploy to Vercel.
@@ -62,3 +64,33 @@ Dropped from v1: structured scorecards and the version-compare view.
 
 ## Non-goals (v1)
 File upload (paste only), teams or sharing, PRD import from Notion, structured scorecards, RAG.
+
+## Status and decisions made while building
+
+Done (phases 1 to 4, branch `feat/vertical-slice`): auth (sign up, sign in, sign out), proxy redirect for signed-out
+visitors, PRD creation, opening review, follow-up chat saved per user, delete, token counts and model shown per reply.
+Verified: signed-out lockout, 20 cross-user RLS checks, key absent from the browser bundle, production build passes.
+
+Decisions that differ from or add to the plan above:
+- **Composite foreign keys.** Child tables reference `(parent_id, user_id)`, not just `parent_id`. RLS does not check
+  foreign keys, so without this a user could attach their own rows to another user's PRD.
+- **Immutable history.** `prd_versions` and `messages` have no update policy. A revision is a new row.
+- **Limits** (`src/lib/limits.ts`, with matching DB checks): PRD 40,000 characters, chat message 4,000, title 200,
+  custom rubric 4,000 (DB), 40 AI replies per user per UTC day, last 20 messages sent to the model, 2,000 reply tokens.
+- **Opening review is stored without its instruction.** When replaying history that starts with an assistant message,
+  the opening instruction is restored in front of it. (A first attempt dropped the review from context; fixed.)
+- **Server Actions, not a chat route handler, for the slice.** Streaming (phase 5) adds a route handler.
+- **Cache Components is on** (scaffold default). Session reads sit behind `<Suspense>`, user data is never cached with
+  `use cache`, and `createClient()` awaits `io()` first because supabase-js reads the clock after cookies resolve.
+- **No Supabase client in the browser.** All data access is server-side, so the browser only ever holds the session cookie.
+- **Model:** `anthropic/claude-sonnet-5.5` via `OPENROUTER_MODEL`. Observed on one sample PRD: 444 input and
+  1,145 output tokens for the opening review (about $0.012 at the listed $2 / $10 per million tokens).
+
+Still to do:
+- Phase 5, each on its own branch and PR: markdown rendering of replies (they currently show raw `**` and `##`),
+  streaming, custom persona with saved rubric (`user_settings`), PRD versions with divider, readable model name.
+- Phase 6: `/security-scan`, ai-code-reviewer on a PR (record the report), README, Vercel deploy with an incognito
+  check, re-enable email confirmation with real SMTP before real users.
+- Bonus: turn the throwaway cross-user check into a committed automated test. Playwright for the AI feature.
+- Housekeeping: delete the 3 test users from Supabase (Authentication > Users). Silence the stray-lockfile warning
+  with `turbopack.root`.
