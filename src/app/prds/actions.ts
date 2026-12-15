@@ -1,0 +1,72 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/auth";
+import { ChatError, replyInThread } from "@/lib/chat";
+import { createPrd, deletePrd } from "@/lib/data";
+import { messageSchema, newPrdSchema, type FormState } from "@/lib/schemas";
+import { z } from "zod";
+
+// Every action re-checks the session itself. Server Actions are public POST endpoints,
+// so we never rely on the page (or the proxy) having been visited first.
+
+export async function createPrdAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const raw = {
+    title: String(formData.get("title") ?? ""),
+    content: String(formData.get("content") ?? ""),
+    persona: String(formData.get("persona") ?? ""),
+  };
+  const parsed = newPrdSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values: raw };
+
+  const { prdId } = await createPrd(parsed.data);
+
+  // The PRD is saved either way. If the opening review fails, the thread page offers a retry.
+  try {
+    await replyInThread(prdId);
+  } catch (err) {
+    if (!(err instanceof ChatError)) console.error("[prd] opening review failed:", err);
+  }
+  redirect(`/prds/${prdId}`);
+}
+
+export async function requestOpeningReviewAction(prdId: string): Promise<FormState> {
+  await requireUser();
+  if (!z.uuid().safeParse(prdId).success) return { error: "That PRD could not be found." };
+  try {
+    await replyInThread(prdId);
+  } catch (err) {
+    if (err instanceof ChatError) return { error: err.userMessage };
+    console.error("[prd] opening review failed:", err);
+    return { error: "Something went wrong. Please try again." };
+  }
+  revalidatePath(`/prds/${prdId}`);
+  return {};
+}
+
+export async function sendMessageAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const raw = { prdId: String(formData.get("prdId") ?? ""), content: String(formData.get("content") ?? "") };
+  const parsed = messageSchema.safeParse(raw);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values: { content: raw.content } };
+
+  try {
+    await replyInThread(parsed.data.prdId, parsed.data.content);
+  } catch (err) {
+    if (err instanceof ChatError) return { error: err.userMessage, values: { content: raw.content } };
+    console.error("[chat] send failed:", err);
+    return { error: "Something went wrong. Please try again.", values: { content: raw.content } };
+  }
+  revalidatePath(`/prds/${parsed.data.prdId}`);
+  return {};
+}
+
+export async function deletePrdAction(formData: FormData) {
+  await requireUser();
+  const id = z.uuid().safeParse(formData.get("prdId"));
+  if (!id.success) return;
+  await deletePrd(id.data);
+  redirect("/");
+}

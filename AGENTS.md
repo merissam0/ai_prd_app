@@ -15,3 +15,39 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+# ai_prd_app
+
+A signed-in product manager pastes a mostly complete PRD and **chats with an AI reviewer** to find gaps before it goes to review. The reviewer opens with a first-pass critique (biggest gaps first, then open questions) and answers follow-ups. The AI feature exists to help one kind of user (a PM about to share a near-final PRD) do one job (stress-test it).
+
+The full plan and data model are in `docs/PLAN.md`.
+
+## Stack
+
+Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Auth + Postgres with Row Level Security), OpenRouter for LLM calls, zod for validation.
+
+## How the AI feature works
+
+- The LLM is called **only on the server**, in `src/lib/openrouter.ts` (it imports `server-only`, so it cannot be bundled into the browser). The key is `OPENROUTER_API_KEY` in `.env.local`; the model slug is `OPENROUTER_MODEL`.
+- `src/lib/chat.ts` builds each request: system prompt (reviewer lens + the latest PRD version inside `<prd>` tags, treated as data) + the last 20 saved messages + the new message. It enforces a per-user daily reply cap before calling OpenRouter.
+- Each reply is saved with its model and token counts.
+
+## Data and security rules
+
+- Tables: `prds`, `prd_versions`, `messages`, `user_settings`. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
+- Every table has RLS enabled with owner-scoped policies `to authenticated` using `(select auth.uid()) = user_id`, and an index on `user_id`. Child tables use composite foreign keys `(parent_id, user_id)` so a row can only point at a parent the same user owns.
+- All database access goes through `src/lib/data.ts` (`server-only`). Each function calls `requireUser()` (`src/lib/auth.ts`, uses `getUser()`) first and queries as the signed-in user. **The service_role key is never used.** Only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key are exposed to the browser.
+- `src/proxy.ts` redirects signed-out visitors to `/login`. That is a convenience, not the security boundary: data functions and Server Actions re-check the user, and RLS is the final lock.
+- Server Actions are public POST endpoints. Every action calls `requireUser()` and validates input with zod (`src/lib/schemas.ts`).
+- Auth errors are logged server-side by error code; users see generic messages.
+- Never put secrets in `NEXT_PUBLIC_*` variables or commit `.env.local` (`.env.example` lists the variable names).
+
+## Cache Components notes
+
+- Anything that reads the session sits behind `<Suspense>`. User data is never cached with `use cache`.
+- `createClient()` awaits `io()` first because supabase-js reads the clock after cookies resolve.
+
+## Workflow
+
+- Features go on a branch and merge through a pull request. Run `npx tsc --noEmit` and `npm run lint` before committing.
+- Test accounts: never use `example.com` addresses (Supabase rejects them), and never use a real person's email.
