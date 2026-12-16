@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 import {
   IMAGE_MIMES,
   MAX_IMAGE_BYTES,
@@ -29,6 +29,7 @@ export function AttachmentPicker({
   alreadyAttached?: { count: number; bytes: number };
 }) {
   const id = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const problem = files.length
     ? validateUploadRequest(files.map(toMeta), {
         prdImageCount: alreadyAttached.count,
@@ -39,25 +40,36 @@ export function AttachmentPicker({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={id} className="block text-sm font-medium">
+      <p id={`${id}-label`} className="text-sm font-medium">
         Mock-ups and screenshots <span className="font-normal text-zinc-500">(optional)</span>
-      </label>
+      </p>
       {disabled ? (
         <p className="text-sm text-zinc-500">{disabledReason ?? "Attachments are unavailable."}</p>
       ) : (
         <>
+          {/* The browser's own file input looks unfinished, so it is hidden and a real button opens it. */}
           <input
+            ref={inputRef}
             id={id}
             type="file"
             multiple
+            hidden
             accept={IMAGE_MIMES.join(",")}
+            aria-labelledby={`${id}-label`}
             onChange={(e) => {
               onChange([...files, ...Array.from(e.target.files ?? [])].slice(0, MAX_IMAGES_PER_PRD + 1));
               e.target.value = ""; // allow choosing the same file again
             }}
-            className="block text-sm"
           />
-          <p className="text-xs text-zinc-500">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            aria-describedby={`${id}-hint`}
+            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          >
+            {files.length > 0 ? "Add more files" : "Choose files"}
+          </button>
+          <p id={`${id}-hint`} className="text-xs text-zinc-500">
             PNG, JPEG or WebP, up to {MAX_IMAGE_BYTES / 1024 / 1024} MB each, {MAX_IMAGES_PER_PRD} per PRD. They are sent
             to the AI reviewer with every reply, so more images use more of your tokens.
           </p>
