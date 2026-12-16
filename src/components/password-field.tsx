@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 const input =
-  "mt-1 w-full rounded-md border border-zinc-300 bg-transparent py-2 pl-3 pr-10 text-sm dark:border-zinc-700";
+  "w-full rounded-md border border-zinc-300 bg-transparent py-2 pl-3 pr-10 text-sm dark:border-zinc-700";
 
 /** A password input with a button that shows or hides what was typed. Hidden by default. */
 export function PasswordField({
@@ -18,24 +18,29 @@ export function PasswordField({
   minLength?: number;
 }) {
   const [visible, setVisible] = useState(false);
+  const id = useId();
   return (
-    <label className="block text-sm font-medium">
-      {label}
-      <span className="relative block">
+    <div className="text-sm font-medium">
+      <label htmlFor={id}>{label}</label>
+      <div className="relative mt-1">
         <input
+          id={id}
           name={name}
           type={visible ? "text" : "password"}
           autoComplete={autoComplete}
+          autoCapitalize="off"
+          spellCheck={false}
           minLength={minLength}
           required
           className={input}
         />
+        {/* A fixed name plus aria-pressed: the state is announced once, not as "Hide password, pressed". */}
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
-          aria-label={visible ? "Hide password" : "Show password"}
+          aria-label="Show password"
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 mt-1 flex w-10 items-center justify-center rounded-r-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -53,7 +58,7 @@ export function PasswordField({
             {visible && <path d="M3 3l18 18" />}
           </svg>
         </button>
-      </span>
-    </label>
+      </div>
+    </div>
   );
 }

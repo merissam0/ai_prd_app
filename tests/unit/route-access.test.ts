@@ -22,3 +22,14 @@ test("lookalike paths are not public", () => {
     assert.equal(routeAccess(p, false), "login", p);
   }
 });
+
+test("an expired-link message must stay reachable for a signed-in visitor (the pages show it; they are not bounced home)", () => {
+  for (const p of ["/login", "/forgot-password"]) {
+    assert.equal(routeAccess(p, true, "?link=invalid"), "allow", p);
+    assert.equal(routeAccess(p, true, "?x=1&link=invalid"), "allow", p);
+    assert.equal(routeAccess(p, true, "?link=other"), "home", p);
+    assert.equal(routeAccess(p, true, ""), "home", p);
+  }
+  assert.equal(routeAccess("/signup", true, "?link=invalid"), "home"); // only the pages that show the message
+  assert.equal(routeAccess("/prds/new", false, "?link=invalid"), "login");
+});

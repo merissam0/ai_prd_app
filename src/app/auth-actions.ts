@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema, newPasswordSchema } from "@/lib/auth-schemas";
-import { classifySignInError } from "@/lib/auth-links";
+import { classifySignInError, confirmLink } from "@/lib/auth-links";
 import { credentialsSchema, signInSchema, type FormState } from "@/lib/schemas";
 
 function parseCredentials(formData: FormData) {
@@ -51,7 +51,8 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) {
     console.error("[auth] signIn failed:", error.code ?? error.status);
-    // Supabase checks the password first, so this appears only to someone who knows it.
+    // As far as we know Supabase checks the password first, so this appears only to someone who knows it
+    // (unverified: confirm when "Confirm email" is switched on).
     if (classifySignInError(error.code) === "unconfirmed") {
       return {
         error: "Please confirm your email first. Open the link we sent you, or request a new one.",
@@ -107,7 +108,7 @@ export async function updatePassword(_prev: FormState, formData: FormData): Prom
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) {
     console.error("[auth] updateUser (password) failed:", error.code ?? error.status);
-    if (error.code === "same_password") return { error: "Choose a password you have not used before." };
+    if (error.code === "same_password") return { error: "Choose a password that is different from your current one." };
     if (error.code === "weak_password") return { error: "That password is too easy to guess. Try a longer one." };
     return { error: "Could not change your password. Request a new reset link and try again." };
   }
@@ -127,4 +128,22 @@ export async function resendConfirmation(_prev: FormState, formData: FormData): 
   const { error } = await supabase.auth.resend({ type: "signup", email: parsed.data.email });
   if (error) console.error("[auth] resend confirmation failed:", error.code ?? error.status);
   return { notice: "If that account still needs confirming, we've sent a new link." };
+}
+
+/**
+ * Uses the one-time token from an emailed link (reached through the button on /auth/confirm). Only password-reset
+ * and sign-up links are accepted, and the destinations are fixed in confirmLink, so this is not an open redirect.
+ */
+export async function confirmEmailLink(formData: FormData) {
+  const tokenHash = String(formData.get("token_hash") ?? "");
+  const link = confirmLink(String(formData.get("type") ?? ""));
+  if (!link || !tokenHash) redirect(link?.failure ?? "/login?link=invalid");
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ type: link.type, token_hash: tokenHash });
+  if (error) {
+    console.error("[auth] emailed link failed:", link.type, error.code ?? error.status);
+    redirect(link.failure);
+  }
+  redirect(link.success);
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { forgotPasswordSchema, newPasswordSchema } from "../../src/lib/auth-schemas.ts";
 
-test("forgot-password needs a valid email and trims nothing it should not", () => {
+test("forgot-password needs a valid email", () => {
   assert.equal(forgotPasswordSchema.safeParse({ email: "pm@company.org" }).success, true);
   for (const email of ["", "not-an-email", "a@", "x".repeat(250) + "@a.io"]) {
     assert.equal(forgotPasswordSchema.safeParse({ email }).success, false, email);

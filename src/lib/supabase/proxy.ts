@@ -30,7 +30,7 @@ export async function updateSession(request: NextRequest) {
   // getClaims() validates the JWT signature and refreshes it when needed.
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
-  const access = routeAccess(request.nextUrl.pathname, signedIn);
+  const access = routeAccess(request.nextUrl.pathname, signedIn, request.nextUrl.search);
 
   if (access === "login") return redirectWithCookies(request, response, "/login");
   if (access === "home") return redirectWithCookies(request, response, "/");
