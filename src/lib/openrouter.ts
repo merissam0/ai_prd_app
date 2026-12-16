@@ -1,16 +1,22 @@
 import "server-only";
 import { z } from "zod";
-import { MAX_REPLY_TOKENS } from "./limits";
+import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 const responseSchema = z.object({
   model: z.string().optional(),
   choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
+  // Tolerant on purpose: the call is already billed, so odd or missing usage must not discard the reply.
   usage: z
-    .object({ prompt_tokens: z.number().int(), completion_tokens: z.number().int() })
-    .optional(),
+    .object({ prompt_tokens: z.number().nullish(), completion_tokens: z.number().nullish() })
+    .nullish(),
 });
+
+/** Whole, non-negative token count, or null when the provider gave nothing usable. */
+function toTokenCount(n: number | null | undefined): number | null {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
 
 export type Completion = {
   content: string;
@@ -23,12 +29,16 @@ export type Completion = {
  * Calls OpenRouter. Server-only: the API key never reaches the browser, and this module
  * cannot be imported from a Client Component (the "server-only" import fails the build).
  */
+export function configuredModel(): string {
+  const model = process.env.OPENROUTER_MODEL;
+  if (!model) throw new Error("Missing OPENROUTER_MODEL");
+  return model;
+}
+
 export async function chatCompletion(messages: ChatMessage[]): Promise<Completion> {
   const apiKey = process.env.OPENROUTER_API_KEY;
-  const model = process.env.OPENROUTER_MODEL;
-  if (!apiKey || !model) {
-    throw new Error("Missing OPENROUTER_API_KEY or OPENROUTER_MODEL");
-  }
+  if (!apiKey) throw new Error("Missing OPENROUTER_API_KEY");
+  const model = configuredModel();
 
   const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -53,7 +63,7 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<Completio
   return {
     content,
     model: parsed.model ?? model,
-    promptTokens: parsed.usage?.prompt_tokens ?? null,
-    completionTokens: parsed.usage?.completion_tokens ?? null,
+    promptTokens: toTokenCount(parsed.usage?.prompt_tokens),
+    completionTokens: toTokenCount(parsed.usage?.completion_tokens),
   };
 }

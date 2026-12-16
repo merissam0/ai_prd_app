@@ -21,63 +21,94 @@ export type StoredMessage = {
   created_at: string;
 };
 
+const PRD_COLUMNS = "id, title, persona, created_at";
+const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, created_at";
+
 export async function listPrds(): Promise<PrdSummary[]> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase
     .from("prds")
-    .select("id, title, persona, created_at")
+    .select(PRD_COLUMNS)
     .order("created_at", { ascending: false });
   if (error) throw new Error(`listPrds failed: ${error.code}`);
   return data as PrdSummary[];
 }
 
-/** Returns null when the PRD doesn't exist OR belongs to someone else (RLS hides it). */
-export async function getPrd(prdId: string): Promise<PrdSummary | null> {
+/**
+ * The PRD plus its latest version, or null when it doesn't exist OR belongs to someone else
+ * (RLS hides it, so both cases look identical to the caller).
+ */
+export async function getPrdWithLatestVersion(
+  prdId: string,
+): Promise<{ prd: PrdSummary; version: PrdVersion } | null> {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase
-    .from("prds")
-    .select("id, title, persona, created_at")
-    .eq("id", prdId)
-    .maybeSingle();
-  if (error) throw new Error(`getPrd failed: ${error.code}`);
-  return data as PrdSummary | null;
+  const [prdResult, versionResult] = await Promise.all([
+    supabase.from("prds").select(PRD_COLUMNS).eq("id", prdId).maybeSingle(),
+    supabase
+      .from("prd_versions")
+      .select("id, version_number, content")
+      .eq("prd_id", prdId)
+      .order("version_number", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (prdResult.error) throw new Error(`getPrd failed: ${prdResult.error.code}`);
+  if (versionResult.error) throw new Error(`getLatestVersion failed: ${versionResult.error.code}`);
+  if (!prdResult.data || !versionResult.data) return null;
+  return { prd: prdResult.data as PrdSummary, version: versionResult.data as PrdVersion };
 }
 
-export async function getLatestVersion(prdId: string): Promise<PrdVersion | null> {
+/** Whole thread, oldest to newest. */
+export async function listMessages(prdId: string): Promise<StoredMessage[]> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase
-    .from("prd_versions")
-    .select("id, version_number, content")
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
     .eq("prd_id", prdId)
-    .order("version_number", { ascending: false })
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`listMessages failed: ${error.code}`);
+  return data as StoredMessage[];
+}
+
+/**
+ * What the model should see: the thread's very first message (the opening review) pinned in front,
+ * then the most recent CONTEXT_MESSAGES. The pin keeps the review in context however long the thread gets.
+ */
+export async function listContextMessages(prdId: string): Promise<StoredMessage[]> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("prd_id", prdId)
+    .order("created_at", { ascending: false })
+    .limit(CONTEXT_MESSAGES);
+  if (error) throw new Error(`listContextMessages failed: ${error.code}`);
+  const recent = (data as StoredMessage[]).reverse();
+
+  // A shorter result means the window already holds the whole thread, opening review included.
+  if (recent.length < CONTEXT_MESSAGES) return recent;
+
+  const { data: firstRow, error: firstError } = await supabase
+    .from("messages")
+    .select(MESSAGE_COLUMNS)
+    .eq("prd_id", prdId)
+    .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
-  if (error) throw new Error(`getLatestVersion failed: ${error.code}`);
-  return data as PrdVersion | null;
-}
+  if (firstError) throw new Error(`listContextMessages failed: ${firstError.code}`);
+  const first = firstRow as StoredMessage | null;
+  if (!first || recent.some((m) => m.id === first.id)) return recent;
 
-/** Oldest to newest. Pass `limit` to get only the most recent N. */
-export async function listMessages(prdId: string, limit?: number): Promise<StoredMessage[]> {
-  const { supabase } = await requireUser();
-  let query = supabase
-    .from("messages")
-    .select("id, role, persona, content, model, prompt_tokens, completion_tokens, created_at")
-    .eq("prd_id", prdId)
-    .order("created_at", { ascending: limit ? false : true });
-  if (limit) query = query.limit(limit);
-  const { data, error } = await query;
-  if (error) throw new Error(`listMessages failed: ${error.code}`);
-  const rows = data as StoredMessage[];
-  return limit ? rows.reverse() : rows;
+  // The window starts mid-thread. Begin it at a user turn so roles alternate after the pinned review.
+  const firstUser = recent.findIndex((m) => m.role === "user");
+  return [first, ...(firstUser === -1 ? [] : recent.slice(firstUser))];
 }
-
-export const listRecentMessages = (prdId: string) => listMessages(prdId, CONTEXT_MESSAGES);
 
 export async function createPrd(input: {
   title: string;
   content: string;
   persona: Persona;
-}): Promise<{ prdId: string; versionId: string }> {
+}): Promise<string> {
   const { supabase, user } = await requireUser();
 
   const { data: prd, error: prdError } = await supabase
@@ -87,20 +118,19 @@ export async function createPrd(input: {
     .single();
   if (prdError) throw new Error(`createPrd failed: ${prdError.code}`);
 
-  const { data: version, error: versionError } = await supabase
+  const { error: versionError } = await supabase
     .from("prd_versions")
-    .insert({ user_id: user.id, prd_id: prd.id, version_number: 1, content: input.content })
-    .select("id")
-    .single();
+    .insert({ user_id: user.id, prd_id: prd.id, version_number: 1, content: input.content });
   if (versionError) {
-    // Don't leave an empty PRD behind.
-    await supabase.from("prds").delete().eq("id", prd.id);
+    // Don't leave an empty PRD behind. (Two inserts, not one transaction: a failure here is rare.)
+    const { error: cleanupError } = await supabase.from("prds").delete().eq("id", prd.id);
+    if (cleanupError) console.error("[data] orphan PRD cleanup failed:", cleanupError.code);
     throw new Error(`createPrd version failed: ${versionError.code}`);
   }
-  return { prdId: prd.id, versionId: version.id };
+  return prd.id;
 }
 
-export async function addMessage(input: {
+export type NewMessage = {
   prdId: string;
   versionId: string;
   role: "user" | "assistant";
@@ -109,33 +139,47 @@ export async function addMessage(input: {
   model?: string;
   promptTokens?: number | null;
   completionTokens?: number | null;
-}): Promise<void> {
+  /** Explicit so a user message and its reply, saved together, keep their real order. */
+  createdAt: Date;
+};
+
+/** Saves one or more messages in a single statement, so they land together or not at all. */
+export async function addMessages(messages: NewMessage[]): Promise<void> {
   const { supabase, user } = await requireUser();
-  const { error } = await supabase.from("messages").insert({
-    user_id: user.id,
-    prd_id: input.prdId,
-    version_id: input.versionId,
-    role: input.role,
-    persona: input.persona ?? null,
-    content: input.content,
-    model: input.model ?? null,
-    prompt_tokens: input.promptTokens ?? null,
-    completion_tokens: input.completionTokens ?? null,
-  });
-  if (error) throw new Error(`addMessage failed: ${error.code}`);
+  const { error } = await supabase.from("messages").insert(
+    messages.map((m) => ({
+      user_id: user.id,
+      prd_id: m.prdId,
+      version_id: m.versionId,
+      role: m.role,
+      persona: m.persona ?? null,
+      content: m.content,
+      model: m.model ?? null,
+      prompt_tokens: m.promptTokens ?? null,
+      completion_tokens: m.completionTokens ?? null,
+      created_at: m.createdAt.toISOString(),
+    })),
+  );
+  if (error) throw new Error(`addMessages failed: ${error.code}`);
 }
 
-/** AI replies this user has received since 00:00 UTC today (one reply = one LLM call). */
-export async function countRepliesToday(): Promise<number> {
+/**
+ * Atomically takes one of today's AI replies for this user, or returns false when the daily cap is
+ * reached. Runs the database function public.reserve_ai_reply (count + insert under a per-user lock),
+ * so parallel requests cannot all slip under the cap. Call it BEFORE the OpenRouter call. A failed AI
+ * call still counts: usage rows are insert-only and deleting a PRD cannot reset them.
+ */
+export async function reserveReply(model: string): Promise<boolean> {
   const { supabase } = await requireUser();
-  const startOfDay = new Date();
-  startOfDay.setUTCHours(0, 0, 0, 0);
-  const { count, error } = await supabase
-    .from("messages")
-    .select("id", { count: "exact", head: true })
-    .eq("role", "assistant")
-    .gte("created_at", startOfDay.toISOString());
-  if (error) throw new Error(`countRepliesToday failed: ${error.code}`);
+  const { data, error } = await supabase.rpc("reserve_ai_reply", { reply_model: model });
+  if (error) throw new Error(`reserveReply failed: ${error.code}`);
+  return data === true;
+}
+
+export async function countPrds(): Promise<number> {
+  const { supabase } = await requireUser();
+  const { count, error } = await supabase.from("prds").select("id", { count: "exact", head: true });
+  if (error) throw new Error(`countPrds failed: ${error.code}`);
   return count ?? 0;
 }
 

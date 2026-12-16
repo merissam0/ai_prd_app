@@ -29,6 +29,7 @@ User: a PM with a near-final PRD. Job: find holes before reviewers do, by arguin
 - `messages` (id, user_id, prd_id, version_id, role, persona, content, model, prompt_tokens, completion_tokens, created_at)
   - `version_id` = the PRD version that was in context when the message was sent.
 - `user_settings` (user_id pk, default_persona, custom_rubric)
+- `ai_usage` (id, user_id, model, created_at): insert-only, no FK to PRDs. Added after code review (see below). Written only by `reserve_ai_reply()`.
 Separate select/insert/update/delete policies per table.
 Dropped from v1: structured scorecards and the version-compare view.
 
@@ -94,3 +95,36 @@ Still to do:
 - Bonus: turn the throwaway cross-user check into a committed automated test. Playwright for the AI feature.
 - Housekeeping: delete the 3 test users from Supabase (Authentication > Users). Silence the stray-lockfile warning
   with `turbopack.root`.
+
+### Changes after the first code review (PR #1, `docs/reviews/2026-12-15-pr1-ai-code-review.md`)
+- **Daily cap moved to `ai_usage`.** It used to count assistant rows in `messages`, which cascade-delete with the PRD, so a user at
+  the cap could delete the PRD and reset it. `ai_usage` has no foreign key to PRDs and no update or delete policy. Migration
+  `20261215010000_ai_usage.sql`. Replies made before this migration are not backfilled.
+- **Opening review is pinned** at the front of the context for long threads, then the last 20 messages.
+- **`<prd` tags inside a PRD are neutralised** before the text goes into the prompt. A mitigation only.
+- **Opening-review failures are explained** on the thread page (`?review=limit|unavailable`) instead of being swallowed.
+- **Sign-up "check your email" is a neutral notice**, not a red error.
+- **Known and deferred:** `createPrd` is two inserts, not one transaction (an orphan is logged if cleanup fails).
+
+### Changes after the second code review (`docs/reviews/2026-12-15-pr1-ai-code-review-2.md`)
+- **Atomic cap.** `reserve_ai_reply()` (migration `20261215020000`) counts and inserts under a per-user advisory lock, called
+  before the AI call. This replaces the earlier check-then-act and closes the concurrent-send race. A failed AI call still counts as an
+  attempt. The cap (40) is hardcoded in the function; the token columns on `ai_usage` were dropped (tokens live on `messages`).
+- **Opening review can only run on an empty thread** (enforced in `replyInThread`, not just hidden in the UI).
+- **User message and reply are saved in one insert**, with explicit timestamps, so a thread never gains an unanswered user message.
+- **At most 50 PRDs per user.**
+- **Sign-in checks presence only**, so accounts with short or long passwords can still sign in.
+- **Tolerant parsing of OpenRouter `usage`**, so a billed reply is never discarded.
+- **Cleanup:** dropped the unused `messages_user_id_created_at_idx`; skip the extra query on short threads; the stale `?review=` notice is
+  cleared after a retry.
+- **Deferred:** Vercel function duration (`maxDuration`) is handled in the deploy step.
+
+### After the third code review (`docs/reviews/2026-12-15-pr1-ai-code-review-3.md`)
+- Fixed: `?review=` accepts only known keys (a crafted value such as `__proto__` crashed the page); only `limit` or `unavailable`
+  can reach that parameter; one shared column list for PRD queries.
+- **Known limitations (deferred on purpose):**
+  - Two tabs submitting the opening review within the same few seconds can both pass the "no review yet" check, costing one extra
+    paid call and saving a second review. Fix when needed: a flag column plus a partial unique index on `messages` (another migration).
+  - If saving a reply fails after the paid call, the reply is lost and the reservation stays used.
+  - The 50-PRD limit is checked before the insert, so parallel submits can slightly exceed it.
+  - No automated tests yet for the context-window logic; add with the Playwright and cross-user tests.

@@ -4,26 +4,42 @@ import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReviewButton } from "@/components/opening-review-button";
-import { getLatestVersion, getPrd, listMessages } from "@/lib/data";
+import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
 
-export default function PrdPage({ params }: PageProps<"/prds/[id]">) {
+const REVIEW_NOTICES: Record<string, string> = {
+  limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
+  unavailable: "Your PRD was saved, but the AI reviewer was unavailable. Run the opening review again below.",
+};
+
+export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
   return (
     <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
-      <Thread params={params} />
+      <Thread params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Thread({ params }: { params: PageProps<"/prds/[id]">["params"] }) {
+async function Thread({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/prds/[id]">["params"];
+  searchParams: PageProps<"/prds/[id]">["searchParams"];
+}) {
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
 
   // null when it doesn't exist OR belongs to another user: both look identical to the visitor.
-  const prd = await getPrd(id);
-  if (!prd) notFound();
-  const [version, messages] = await Promise.all([getLatestVersion(id), listMessages(id)]);
-  if (!version) notFound();
+  const [found, messages] = await Promise.all([getPrdWithLatestVersion(id), listMessages(id)]);
+  if (!found) notFound();
+  const { prd, version } = found;
+
+  const { review } = await searchParams;
+  // Own keys only: a plain-object lookup would turn ?review=__proto__ or ?review=constructor into a
+  // non-string value, which React cannot render.
+  const reviewNotice =
+    typeof review === "string" && Object.hasOwn(REVIEW_NOTICES, review) ? REVIEW_NOTICES[review] : undefined;
 
   return (
     <div className="space-y-6">
@@ -60,7 +76,14 @@ async function Thread({ params }: { params: PageProps<"/prds/[id]">["params"] })
 
       <div className="space-y-4">
         {messages.length === 0 ? (
-          <OpeningReviewButton prdId={prd.id} />
+          <>
+            {reviewNotice && (
+              <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+                {reviewNotice}
+              </p>
+            )}
+            <OpeningReviewButton prdId={prd.id} />
+          </>
         ) : (
           messages.map((m) => (
             <div

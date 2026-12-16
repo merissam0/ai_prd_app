@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "./limits";
+import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "@/lib/limits";
 
 // "custom" arrives in a later slice (it needs user_settings).
 export const PERSONAS = ["cto", "customer", "engineer"] as const;
@@ -17,6 +17,12 @@ export const credentialsSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters.")
     .max(72, "Password must be at most 72 characters."),
+});
+
+/** Sign-in checks presence only. Length rules apply when choosing a password, not when using one. */
+export const signInSchema = z.object({
+  email: z.string().min(1).max(254),
+  password: z.string().min(1).max(1000),
 });
 
 export const newPrdSchema = z.object({
@@ -44,6 +50,8 @@ export const messageSchema = z.object({
 
 export type FormState = {
   error?: string;
+  /** A non-error message (for example "check your email"), rendered neutrally. */
+  notice?: string;
   /** Echoed back so a failed submit doesn't wipe what the user typed. */
   values?: Record<string, string>;
 };

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { ChatError, replyInThread } from "@/lib/chat";
-import { createPrd, deletePrd } from "@/lib/data";
+import { countPrds, createPrd, deletePrd } from "@/lib/data";
+import { MAX_PRDS_PER_USER } from "@/lib/limits";
 import { messageSchema, newPrdSchema, type FormState } from "@/lib/schemas";
 import { z } from "zod";
 
@@ -21,15 +22,27 @@ export async function createPrdAction(_prev: FormState, formData: FormData): Pro
   const parsed = newPrdSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: raw };
 
-  const { prdId } = await createPrd(parsed.data);
+  if ((await countPrds()) >= MAX_PRDS_PER_USER) {
+    return { error: `You can keep up to ${MAX_PRDS_PER_USER} PRDs. Delete one to add another.`, values: raw };
+  }
+  const prdId = await createPrd(parsed.data);
 
-  // The PRD is saved either way. If the opening review fails, the thread page offers a retry.
+  // The PRD is saved either way. If the opening review fails, the thread page explains why
+  // (via ?review=<code>) and offers a retry.
+  let failure: string | null = null;
   try {
     await replyInThread(prdId);
   } catch (err) {
-    if (!(err instanceof ChatError)) console.error("[prd] opening review failed:", err);
+    if (err instanceof ChatError) {
+      // The thread page explains "limit" and "unavailable". A brand-new PRD cannot already have a review,
+      // so "exists" cannot happen here, and "notfound" would be a race: both read as "try again".
+      failure = err.code === "limit" ? "limit" : "unavailable";
+    } else {
+      console.error("[prd] opening review failed:", err);
+      failure = "unavailable";
+    }
   }
-  redirect(`/prds/${prdId}`);
+  redirect(failure ? `/prds/${prdId}?review=${failure}` : `/prds/${prdId}`);
 }
 
 export async function requestOpeningReviewAction(prdId: string): Promise<FormState> {
@@ -38,12 +51,14 @@ export async function requestOpeningReviewAction(prdId: string): Promise<FormSta
   try {
     await replyInThread(prdId);
   } catch (err) {
+    // Double-click or second tab: the review is already there. Just show it.
+    if (err instanceof ChatError && err.code === "exists") redirect(`/prds/${prdId}`);
     if (err instanceof ChatError) return { error: err.userMessage };
     console.error("[prd] opening review failed:", err);
     return { error: "Something went wrong. Please try again." };
   }
-  revalidatePath(`/prds/${prdId}`);
-  return {};
+  // Redirect (not revalidate) so a stale ?review= notice leaves the URL.
+  redirect(`/prds/${prdId}`);
 }
 
 export async function sendMessageAction(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -66,7 +81,6 @@ export async function sendMessageAction(_prev: FormState, formData: FormData): P
 export async function deletePrdAction(formData: FormData) {
   await requireUser();
   const id = z.uuid().safeParse(formData.get("prdId"));
-  if (!id.success) return;
-  await deletePrd(id.data);
+  if (id.success) await deletePrd(id.data);
   redirect("/");
 }

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { credentialsSchema, type FormState } from "@/lib/schemas";
+import { credentialsSchema, signInSchema, type FormState } from "@/lib/schemas";
 
 function parseCredentials(formData: FormData) {
   return credentialsSchema.safeParse({
@@ -27,13 +27,16 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   }
   if (!data.session) {
     // Happens when "Confirm email" is on: no session until the link is clicked.
-    return { error: "Check your email to confirm your account, then sign in.", values: { email: parsed.data.email } };
+    return { notice: "Check your email to confirm your account, then sign in.", values: { email: parsed.data.email } };
   }
   redirect("/");
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
-  const parsed = parseCredentials(formData);
+  const parsed = signInSchema.safeParse({
+    email: formData.get("email"),
+    password: formData.get("password"),
+  });
   if (!parsed.success) {
     return { error: "Invalid email or password.", values: { email: String(formData.get("email") ?? "") } };
   }
