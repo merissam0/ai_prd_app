@@ -53,5 +53,7 @@ export type FormState = {
   /** Echoed back so a failed submit doesn't wipe what the user typed. */
   values?: Record<string, string>;
   /** Why a review could not run, so the browser can show the right notice after a redirect. */
+  /** Set when the visitor can ask for the confirmation email again. */
+  canResend?: boolean;
   reviewCode?: "limit" | "credits" | "unavailable";
 };

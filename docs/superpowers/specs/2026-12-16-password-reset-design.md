@@ -3,7 +3,8 @@
 **Why:** a user who forgets their password is locked out; passwords are easy to mistype without being able to look.
 
 **Goals:** email reset link via Supabase; eye icon on every password field; no way to learn which emails are registered.
-**Non-goals:** email confirmation on sign-up (separate), changing password while signed in, a custom email provider (deploy task).
+**Added:** sign-up email confirmation code (toggle stays off until deploy; see `AGENTS.md`).
+**Non-goals:** changing password while signed in, a custom email provider (deploy task).
 
 **Approaches considered:** (1) PKCE `code` link with `redirectTo` and `exchangeCodeForSession`: needs the same browser that asked for the reset, and the redirect allow-list. (2) token-hash link verified by our own route (chosen, Supabase's recommended server-side pattern per its docs): works from any browser, the destination is fixed in our code.
 
