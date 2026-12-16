@@ -28,7 +28,7 @@ export function NewPrdForm({ imagesEnabled }: { imagesEnabled: boolean }) {
       return {};
     }
     const review = await requestOpeningReviewAction(created.prdId); // redirects to the thread on success
-    if (review.error) router.push(`/prds/${created.prdId}?review=unavailable`);
+    if (review.error) router.push(`/prds/${created.prdId}?review=${review.reviewCode ?? "unavailable"}`);
     return {};
   }, {});
 
