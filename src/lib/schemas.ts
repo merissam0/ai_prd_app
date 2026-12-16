@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_IMAGES_PER_PRD } from "@/lib/attachments/rules";
+import { MAX_IMAGES_PER_PRD, MAX_PDFS_PER_PRD } from "@/lib/attachments/rules";
 import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "@/lib/limits";
 
 // "custom" arrives in a later slice (it needs user_settings).
@@ -55,7 +55,7 @@ export const fileMetaSchema = z.object({
   type: z.string().max(100),
   size: z.number().int().min(0).max(1_000_000_000),
 });
-export const fileListSchema = z.array(fileMetaSchema).max(MAX_IMAGES_PER_PRD);
+export const fileListSchema = z.array(fileMetaSchema).max(MAX_IMAGES_PER_PRD + MAX_PDFS_PER_PRD + 1); // +1 so the rules, not zod, explain going over
 
 export type UploadSlotState = { attachmentId: string; name: string; signedUrl: string };
 
@@ -68,4 +68,6 @@ export type FormState = {
   /** Set when a new PRD was created with files: the browser uploads them, then asks for the review. */
   prdId?: string;
   uploads?: UploadSlotState[];
+  /** Why a review could not run, so the browser can show the right notice after a redirect. */
+  reviewCode?: "limit" | "credits" | "unavailable";
 };

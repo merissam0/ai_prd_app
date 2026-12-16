@@ -2,18 +2,19 @@ import "server-only";
 import { requireUser } from "@/lib/auth";
 import {
   ATTACHMENT_BUCKET,
-  MAX_BYTES_PER_PRD,
-  MAX_IMAGES_PER_PRD,
   attachmentBytesOk,
   extensionFor,
+  isSurplusSibling,
+  kindOf,
   isNotFoundError,
   isObjectMissing,
   orphanPaths,
   sanitizeDisplayName,
-  sniffImage,
+  sniffAttachment,
   validateUploadRequest,
   type FileMeta,
-  type ImageMime,
+  type AttachmentKind,
+  type AttachmentMime,
 } from "@/lib/attachments/rules";
 
 // All attachment database and storage access lives here, like data.ts for the rest of the app.
@@ -24,7 +25,8 @@ import {
 export type Attachment = {
   id: string;
   prdId: string;
-  mime: ImageMime;
+  kind: AttachmentKind;
+  mime: AttachmentMime;
   sizeBytes: number;
   name: string;
   path: string;
@@ -33,7 +35,7 @@ export type Attachment = {
 type Row = {
   id: string;
   prd_id: string;
-  mime: ImageMime;
+  mime: AttachmentMime;
   size_bytes: number;
   original_name: string;
   storage_path: string;
@@ -47,6 +49,7 @@ const SWEEP_BATCH = 50;
 const toAttachment = (r: Row): Attachment => ({
   id: r.id,
   prdId: r.prd_id,
+  kind: kindOf(r.mime),
   mime: r.mime,
   sizeBytes: r.size_bytes,
   name: r.original_name,
@@ -88,12 +91,13 @@ export async function requestUploads(
   if (countError) throw new Error(`requestUploads failed: ${countError.code}`);
   const { data: existing, error: existingError } = await supabase
     .from("attachments")
-    .select("size_bytes")
+    .select("size_bytes, mime")
     .eq("prd_id", prdId);
   if (existingError) throw new Error(`requestUploads failed: ${existingError.code}`);
 
   const check = validateUploadRequest(files, {
-    prdImageCount: existing.length,
+    prdImageCount: existing.filter((r) => kindOf(r.mime as AttachmentMime) === "image").length,
+    prdPdfCount: existing.filter((r) => kindOf(r.mime as AttachmentMime) === "pdf").length,
     prdBytes: existing.reduce((sum, r) => sum + (r.size_bytes as number), 0),
     userCount: userCount ?? 0,
   });
@@ -101,12 +105,12 @@ export async function requestUploads(
 
   const rows = files.map((f) => {
     const id = crypto.randomUUID();
-    const mime = f.type as ImageMime;
+    const mime = f.type as AttachmentMime;
     return {
       id,
       user_id: user.id,
       prd_id: prdId,
-      kind: "image",
+      kind: kindOf(mime),
       mime,
       size_bytes: f.size,
       original_name: sanitizeDisplayName(f.name),
@@ -225,29 +229,23 @@ export async function finalizeUpload(
     return { ok: false, error: `The upload of “${name}” did not complete. Please try again.` };
   }
   const bytes = got.bytes;
-  if (!attachmentBytesOk(bytes.length, row.size_bytes) || sniffImage(bytes) !== row.mime) {
+  if (!attachmentBytesOk(bytes.length, row.size_bytes, row.mime) || sniffAttachment(bytes) !== row.mime) {
     await discard(row);
-    return { ok: false, error: `“${name}” is not a valid ${row.mime.replace("image/", "").toUpperCase()} image.` };
+    return { ok: false, error: `“${name}” is not a valid ${row.mime === "application/pdf" ? "PDF" : row.mime.replace("image/", "").toUpperCase() + " image"}.` };
   }
 
-  // Two requests can both pass the limit check. Earlier rows win, so the surplus is removed here.
+  // Two requests can both pass the limit check. Earlier rows win, per kind, so the surplus is removed here.
   const { data: siblings, error } = await supabase
     .from("attachments")
-    .select("id, size_bytes")
+    .select("id, size_bytes, mime")
     .eq("prd_id", row.prd_id)
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
   if (error) throw new Error(`finalizeUpload failed: ${error.code}`);
-  let running = 0;
-  for (let i = 0; i < siblings.length; i++) {
-    running += siblings[i].size_bytes as number;
-    if (siblings[i].id === row.id) {
-      if (i + 1 > MAX_IMAGES_PER_PRD || running > MAX_BYTES_PER_PRD) {
-        await discard(row);
-        return { ok: false, error: `“${name}” would put this PRD over its attachment limit.` };
-      }
-      break;
-    }
+  const ordered = siblings.map((r) => ({ id: r.id as string, sizeBytes: r.size_bytes as number, mime: r.mime as AttachmentMime }));
+  if (isSurplusSibling(ordered, row.id)) {
+    await discard(row);
+    return { ok: false, error: `“${name}” would put this PRD over its attachment limit.` };
   }
   return { ok: true };
 }
@@ -295,12 +293,12 @@ export async function removeAllForPrd(prdId: string): Promise<void> {
  * The file's bytes, re-checked on every use: the stored object must exist and its real type must match
  * the row. Anything else throws AttachmentUnavailableError, so a bad file is never served or sent to the model.
  */
-export async function readAttachmentBytes(a: Attachment): Promise<{ bytes: Uint8Array; mime: ImageMime }> {
+export async function readAttachmentBytes(a: Attachment): Promise<{ bytes: Uint8Array; mime: AttachmentMime }> {
   // A row is user-written: refuse an absurd declared size before downloading anything.
-  if (!attachmentBytesOk(a.sizeBytes, a.sizeBytes)) throw new AttachmentUnavailableError(a.name);
+  if (!attachmentBytesOk(a.sizeBytes, a.sizeBytes, a.mime)) throw new AttachmentUnavailableError(a.name);
   const got = await download(a.path);
-  if (got.kind !== "ok" || !attachmentBytesOk(got.bytes.length, a.sizeBytes)) throw new AttachmentUnavailableError(a.name);
-  const sniffed = sniffImage(got.bytes);
+  if (got.kind !== "ok" || !attachmentBytesOk(got.bytes.length, a.sizeBytes, a.mime)) throw new AttachmentUnavailableError(a.name);
+  const sniffed = sniffAttachment(got.bytes);
   if (!sniffed || sniffed !== a.mime) throw new AttachmentUnavailableError(a.name);
   return { bytes: got.bytes, mime: sniffed };
 }

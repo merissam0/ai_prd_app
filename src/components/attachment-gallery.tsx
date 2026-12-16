@@ -6,17 +6,19 @@ import { removeAttachmentAction, requestAttachmentUploadsAction } from "@/app/pr
 import { AttachmentPicker } from "@/components/attachment-picker";
 import { toMeta, uploadAll } from "@/lib/attachments/upload-client";
 
-type Item = { id: string; name: string; sizeBytes: number };
+type Item = { id: string; name: string; sizeBytes: number; kind: "image" | "pdf" };
 
-/** The PRD's attached images, with remove and add. Images load through /api/attachments/{id}, which checks ownership. */
+/** The PRD's attachments (images and PDFs), with remove and add. Files load through /api/attachments/{id}, which checks ownership. */
 export function AttachmentGallery({
   prdId,
   items,
   imagesEnabled,
+  pdfEnabled,
 }: {
   prdId: string;
   items: Item[];
   imagesEnabled: boolean;
+  pdfEnabled: boolean;
 }) {
   const router = useRouter();
   const [broken, setBroken] = useState<Set<string>>(new Set());
@@ -58,7 +60,17 @@ export function AttachmentGallery({
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {items.map((a) => (
             <li key={a.id} className="space-y-1 rounded-lg border border-zinc-200 p-2 text-xs dark:border-zinc-800">
-              {broken.has(a.id) ? (
+              {a.kind === "pdf" ? (
+                // A PDF is never rendered in the page: it is a download served by the ownership-checked route.
+                <a
+                  href={`/api/attachments/${a.id}`}
+                  download="attachment.pdf"
+                  className="flex h-28 flex-col items-center justify-center gap-1 rounded bg-zinc-100 text-center text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                >
+                  <span className="text-lg font-semibold">PDF</span>
+                  <span className="underline">Download</span>
+                </a>
+              ) : broken.has(a.id) ? (
                 <p className="flex h-28 items-center justify-center text-center text-zinc-500">
                   Unavailable. Remove it or upload it again.
                 </p>
@@ -93,9 +105,15 @@ export function AttachmentGallery({
       <AttachmentPicker
         files={chosen}
         onChange={setChosen}
-        disabled={!imagesEnabled}
-        disabledReason="The configured AI model cannot read images, so attachments are switched off."
-        alreadyAttached={{ count: items.length, bytes: items.reduce((s, a) => s + a.sizeBytes, 0) }}
+        disabled={!imagesEnabled && !pdfEnabled}
+        disabledReason="The configured AI model cannot read images or PDFs, so attachments are switched off."
+        imagesEnabled={imagesEnabled}
+        pdfEnabled={pdfEnabled}
+        alreadyAttached={{
+          images: items.filter((a) => a.kind === "image").length,
+          pdfs: items.filter((a) => a.kind === "pdf").length,
+          bytes: items.reduce((s, a) => s + a.sizeBytes, 0),
+        }}
       />
       {chosen.length > 0 && (
         <button

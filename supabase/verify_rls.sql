@@ -51,3 +51,12 @@ select policyname, cmd, roles
 from pg_policies
 where schemaname = 'storage' and tablename = 'objects' and policyname like 'attachments_objects_%'
 order by cmd;
+
+-- 10) After the PDF migration: the bucket should allow 4 types, including application/pdf.
+select allowed_mime_types from storage.buckets where id = 'prd-attachments';
+
+-- 11) After the PDF migration: the CHECK constraints on attachments (expect kind_mime, storage_path, path_kind, size_bytes, original_name).
+select conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid = 'public.attachments'::regclass and contype = 'c'
+order by conname;

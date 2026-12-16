@@ -5,7 +5,7 @@ import { deletePrdAction } from "@/app/prds/actions";
 import { AttachmentGallery } from "@/components/attachment-gallery";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReviewButton } from "@/components/opening-review-button";
-import { modelAcceptsImages } from "@/lib/attachments/model";
+import { modelAcceptsFiles, modelAcceptsImages } from "@/lib/attachments/model";
 import { listAttachments } from "@/lib/attachments/store";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
@@ -13,7 +13,8 @@ import { PERSONA_LABELS } from "@/lib/schemas";
 const REVIEW_NOTICES: Record<string, string> = {
   limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
   unavailable: "Your PRD was saved, but the AI reviewer was unavailable. Run the opening review again below.",
-  files: "Your PRD was saved, but some files could not be uploaded or were not valid images. Add them again below, then run the opening review.",
+  credits: "Your PRD was saved, but the AI service is out of credits. Add credits to the OpenRouter account, then run the opening review below.",
+  files: "Your PRD was saved, but some files could not be uploaded or were not valid images or PDFs. Add them again below, then run the opening review.",
 };
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
@@ -35,11 +36,12 @@ async function Thread({
   if (!z.uuid().safeParse(id).success) notFound();
 
   // null when it doesn't exist OR belongs to another user: both look identical to the visitor.
-  const [found, messages, attachments, imagesEnabled] = await Promise.all([
+  const [found, messages, attachments, imagesEnabled, pdfEnabled] = await Promise.all([
     getPrdWithLatestVersion(id),
     listMessages(id),
     listAttachments(id),
     modelAcceptsImages(),
+    modelAcceptsFiles(),
   ]);
   if (!found) notFound();
   const { prd, version } = found;
@@ -85,8 +87,9 @@ async function Thread({
 
       <AttachmentGallery
         prdId={prd.id}
-        items={attachments.map((a) => ({ id: a.id, name: a.name, sizeBytes: a.sizeBytes }))}
+        items={attachments.map((a) => ({ id: a.id, name: a.name, sizeBytes: a.sizeBytes, kind: a.kind }))}
         imagesEnabled={imagesEnabled}
+        pdfEnabled={pdfEnabled}
       />
 
       <div className="space-y-4">

@@ -227,3 +227,97 @@ test("the database caps attachments per PRD even when rows are inserted directly
   await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
   assert.equal(statuses.filter((s) => s === 201).length, 6, `statuses: ${statuses}`);
 });
+
+// ---- PDF attachments (PR B; needs 20261217000000_pdf_attachments.sql applied) ----
+const PDF_BYTES = new TextEncoder().encode("%PDF-1.4\n% test\n");
+
+/** A row for a PDF: path ends in .pdf, kind and mime say pdf. */
+async function makePdfRow(owner, prdId, overrides = {}) {
+  const id = randomUUID();
+  const res = await rest(owner, "attachments", {
+    method: "POST",
+    body: JSON.stringify({
+      id, user_id: owner.id, prd_id: prdId, kind: "pdf", mime: "application/pdf", size_bytes: PDF_BYTES.length,
+      original_name: "spec.pdf", storage_path: `${owner.id}/${prdId}/${id}.pdf`, ...overrides,
+    }),
+  });
+  return { res, id, path: `${owner.id}/${prdId}/${id}.pdf` };
+}
+
+async function freshPrd(owner, title) {
+  const prd = (await (await rest(owner, "prds", { method: "POST", body: JSON.stringify({ title }) })).json())[0].id;
+  await rest(owner, "prd_versions", { method: "POST", body: JSON.stringify({ prd_id: prd, version_number: 1, content: "x" }) });
+  return prd;
+}
+
+test("PDF: the owner can add a PDF row and upload a %PDF- body through a signed URL", async () => {
+  const prd = await freshPrd(A, "pdf ok");
+  const r = await makePdfRow(A, prd);
+  assert.equal(r.res.status, 201, `row: ${r.res.status}`);
+  const { res, url } = await signedUploadUrl(A, r.path);
+  assert.equal(res.status, 200);
+  const up = await put(url, PDF_BYTES, "application/pdf");
+  assert.equal(up.status, 200, `upload: ${up.status} ${await up.text()}`);
+  // another user cannot read it
+  const dl = await storage(B, `object/authenticated/${BUCKET}/${r.path}`);
+  assert.ok(!dl.ok, `expected refusal, got ${dl.status}`);
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
+
+test("PDF: kind and mime must agree (pdf kind with a png mime, and the reverse, are refused)", async () => {
+  const prd = await freshPrd(A, "pdf pairing");
+  const a = await makePdfRow(A, prd, { mime: "image/png" });
+  assert.ok(!a.res.ok, `pdf kind + png mime accepted: ${a.res.status}`);
+  const id = randomUUID();
+  const b = await makeRow(A, prd, { id, kind: "image", mime: "application/pdf" });
+  assert.ok(!b.res.ok, `image kind + pdf mime accepted: ${b.res.status}`);
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
+
+test("PDF: the extension must agree with the kind (a .pdf path on an image row is refused)", async () => {
+  const prd = await freshPrd(A, "pdf ext");
+  const id = randomUUID();
+  const r = await makeRow(A, prd, { id, storage_path: `${A.id}/${prd}/${id}.pdf` });
+  assert.ok(!r.res.ok, `expected refusal, got ${r.res.status}`);
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
+
+test("PDF: the database allows 2 PDFs per PRD and refuses the 3rd, while images still fit", async () => {
+  const prd = await freshPrd(A, "pdf cap");
+  const statuses = [];
+  for (let i = 0; i < 3; i++) statuses.push((await makePdfRow(A, prd)).res.status);
+  assert.deepEqual(statuses.map((s) => s === 201), [true, true, false], `statuses: ${statuses}`);
+  assert.equal((await makeRow(A, prd)).res.status, 201, "an image still fits next to 2 PDFs");
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
+
+test("PDF: a PDF over 10 MB is refused, and an image over 5 MB is refused", async () => {
+  const prd = await freshPrd(A, "pdf size");
+  const bigPdf = await makePdfRow(A, prd, { size_bytes: 10 * 1024 * 1024 + 1 });
+  assert.ok(!bigPdf.res.ok, `11 MB pdf accepted: ${bigPdf.res.status}`);
+  const bigImg = await makeRow(A, prd, { size_bytes: 5 * 1024 * 1024 + 1 });
+  assert.ok(!bigImg.res.ok, `5 MB+1 image accepted: ${bigImg.res.status}`);
+  const okPdf = await makePdfRow(A, prd, { size_bytes: 10 * 1024 * 1024 });
+  assert.equal(okPdf.res.status, 201, "a 10 MB PDF is allowed");
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
+
+test("PDF: 2 PDFs of 10 MB plus an image pass 20 MB, so the image is refused", async () => {
+  const prd = await freshPrd(A, "pdf total");
+  const size = 10 * 1024 * 1024;
+  assert.equal((await makePdfRow(A, prd, { size_bytes: size })).res.status, 201);
+  assert.equal((await makePdfRow(A, prd, { size_bytes: size })).res.status, 201);
+  const img = await makeRow(A, prd, { size_bytes: 1024 });
+  assert.ok(!img.res.ok, `expected the 20 MB total to refuse this, got ${img.res.status}`);
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
+
+test("PDF: the bucket still refuses text/html on a .pdf path", async () => {
+  const prd = await freshPrd(A, "pdf html");
+  const r = await makePdfRow(A, prd);
+  assert.equal(r.res.status, 201);
+  const { url } = await signedUploadUrl(A, r.path);
+  const up = await put(url, "<html>hi</html>", "text/html");
+  assert.ok(!up.ok, `expected refusal, got ${up.status}`);
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+});
