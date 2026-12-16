@@ -43,6 +43,11 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 - Auth errors are logged server-side by error code; users see generic messages.
 - Never put secrets in `NEXT_PUBLIC_*` variables or commit `.env.local` (`.env.example` lists the variable names).
 
+## Uploading a PDF as the PRD
+
+- On New PRD the user can paste text or choose a PDF. The PDF's text is extracted **in the browser** (`unpdf`, loaded only when a PDF is chosen; `src/lib/prd-import-client.ts`) and put in the PRD box for the user to check and edit. The server only ever receives ordinary PRD text, validated by the same zod schema, so there is no new trust boundary. The PDF itself is not uploaded or stored by this flow, and the reviewer reads text only (no images, designs, layout or tables); the UI says so.
+- Pure rules live in `src/lib/prd-import.ts` (unit tested): pages joined, control characters removed, at least 50 characters, never truncated (over 40,000 characters is refused with by-how-much). A scanned PDF (no text), a fake `.pdf` (checked by `%PDF-` bytes) and encrypted/damaged files each get a clear message asking the user to paste instead.
+
 ## Image and PDF attachments
 
 - A PRD can have PNG, JPEG or WebP mock-ups (5 MB each, 6 per PRD) and PDFs (10 MB each, 2 per PRD), at most 20 MB in total per PRD and 100 rows per user. They belong to the whole PRD, not to a version, and the AI sees all of them with every reply (they are billed as input tokens each time; a PDF is roughly 1,500 tokens per page, and there is no page cap).
