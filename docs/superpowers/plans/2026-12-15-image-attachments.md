@@ -114,7 +114,7 @@
 - `readAttachmentBytes(a: Attachment): Promise<{ bytes: Uint8Array; mime: ImageMime }>` — throws `AttachmentUnavailableError(name)` if missing or if sniffing disagrees with the row.
 - `class AttachmentUnavailableError extends Error { name: string }`
 
-- [ ] **Step 1: Extend the integration tests** (Task 3 file) with tests that call the store through the running behaviours that need no server: skipped here. The store is exercised end-to-end in Task 9 (see below); keep this step to a **compile-and-lint check** (`npx tsc --noEmit && npm run lint`).
+- [ ] **Step 1: Test strategy.** The store needs a signed-in session, so it is exercised end-to-end in Task 9 (real uploads, rejections, sweep, delete). Here, only `npx tsc --noEmit && npm run lint` gate the task.
 - [ ] **Step 2: Implement** per the signatures. Use `supabase.storage.from(ATTACHMENT_BUCKET)`; sweep and counts through the user-scoped client so RLS applies.
 - [ ] **Step 3: Commit** `feat(attachments): store with request, finalize, list, remove`.
 
