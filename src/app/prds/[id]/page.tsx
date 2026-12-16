@@ -2,14 +2,18 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
+import { AttachmentGallery } from "@/components/attachment-gallery";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReviewButton } from "@/components/opening-review-button";
+import { modelAcceptsImages } from "@/lib/attachments/model";
+import { listAttachments } from "@/lib/attachments/store";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
 
 const REVIEW_NOTICES: Record<string, string> = {
   limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
   unavailable: "Your PRD was saved, but the AI reviewer was unavailable. Run the opening review again below.",
+  files: "Your PRD was saved, but some files could not be uploaded or were not valid images. Add them again below, then run the opening review.",
 };
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
@@ -31,7 +35,12 @@ async function Thread({
   if (!z.uuid().safeParse(id).success) notFound();
 
   // null when it doesn't exist OR belongs to another user: both look identical to the visitor.
-  const [found, messages] = await Promise.all([getPrdWithLatestVersion(id), listMessages(id)]);
+  const [found, messages, attachments, imagesEnabled] = await Promise.all([
+    getPrdWithLatestVersion(id),
+    listMessages(id),
+    listAttachments(id),
+    modelAcceptsImages(),
+  ]);
   if (!found) notFound();
   const { prd, version } = found;
 
@@ -73,6 +82,12 @@ async function Thread({
           {version.content}
         </pre>
       </details>
+
+      <AttachmentGallery
+        prdId={prd.id}
+        items={attachments.map((a) => ({ id: a.id, name: a.name, sizeBytes: a.sizeBytes }))}
+        imagesEnabled={imagesEnabled}
+      />
 
       <div className="space-y-4">
         {messages.length === 0 ? (
