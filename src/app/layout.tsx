@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "ai_prd_app: stress-test your PRD",
-  description: "Paste a near-final PRD and argue with an AI reviewer before it goes to review.",
+  description: "Paste a near-final PRD and talk it through with an AI reviewer before it goes to review.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

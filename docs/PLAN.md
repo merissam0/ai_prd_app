@@ -4,10 +4,10 @@ Project name: **ai_prd_app**.
 
 ## What it is
 A signed-in PM pastes a mostly-complete PRD, then **chats with an AI reviewer** about it. The server calls an
-LLM via OpenRouter with the PRD as context. The reviewer pushes back, finds gaps, and answers follow-ups.
+LLM via OpenRouter with the PRD as context. The reviewer finds gaps, explains them, and answers follow-ups.
 PRDs, versions, and the full conversation are saved per user.
 
-User: a PM with a near-final PRD. Job: find holes before reviewers do, by arguing with a reviewer.
+User: a PM with a near-final PRD. Job: find holes before reviewers do, by talking the PRD through with a reviewer.
 
 ## Product decisions (expensive to change later)
 - Accounts: multi-user, Supabase Auth email/password. Each user sees only their own rows.
