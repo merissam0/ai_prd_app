@@ -5,6 +5,7 @@ import {
   MAX_BYTES_PER_PRD,
   MAX_IMAGES_PER_PRD,
   extensionFor,
+  isObjectMissing,
   sanitizeDisplayName,
   sniffImage,
   validateUploadRequest,
@@ -137,9 +138,8 @@ async function sweepStaleRows(): Promise<void> {
 
   const bucket = supabase.storage.from(ATTACHMENT_BUCKET);
   for (const row of data) {
-    const { data: exists, error: existsError } = await bucket.exists(row.storage_path as string);
-    if (existsError) continue; // unsure: keep the row
-    if (!exists) await supabase.from("attachments").delete().eq("id", row.id);
+    const result = await bucket.exists(row.storage_path as string);
+    if (isObjectMissing(result)) await supabase.from("attachments").delete().eq("id", row.id);
   }
 }
 

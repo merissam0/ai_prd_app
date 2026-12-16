@@ -77,3 +77,17 @@ export function validateUploadRequest(
   }
   return { ok: true };
 }
+
+/**
+ * Reads the result of storage's `exists(path)`. For a missing object it returns `data: false` TOGETHER WITH a
+ * NoSuchKey error, so "any error means unsure" would never find a missing file. Only a clear "not found"
+ * counts as missing; a network or server failure (anything else) stays unsure, so a row is never dropped by mistake.
+ */
+export function isObjectMissing(result: {
+  data: boolean | null;
+  error: { code?: string; statusCode?: string | number; message?: string } | null;
+}): boolean {
+  if (result.data !== false) return false;
+  const { error } = result;
+  return error === null || error.code === "NoSuchKey" || String(error.statusCode) === "404";
+}

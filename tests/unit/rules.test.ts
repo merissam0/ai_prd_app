@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   extensionFor,
+  isObjectMissing,
   sanitizeDisplayName,
   sniffImage,
   validateUploadRequest,
@@ -121,4 +122,21 @@ test("validateUploadRequest gives a non-empty error for every rejection", () => 
     assert.equal(r.ok, false);
     if (!r.ok) assert.ok(r.error.length > 0);
   }
+});
+
+test("isObjectMissing: storage reports a missing object as data:false WITH a NoSuchKey error", () => {
+  assert.equal(isObjectMissing({ data: false, error: { code: "NoSuchKey", statusCode: "404" } }), true);
+});
+
+test("isObjectMissing: a clean data:false means missing", () => {
+  assert.equal(isObjectMissing({ data: false, error: null }), true);
+});
+
+test("isObjectMissing: a present object is not missing", () => {
+  assert.equal(isObjectMissing({ data: true, error: null }), false);
+});
+
+test("isObjectMissing: a network or server failure is unsure, so the row is kept", () => {
+  assert.equal(isObjectMissing({ data: null, error: { message: "fetch failed" } }), false);
+  assert.equal(isObjectMissing({ data: false, error: { statusCode: "500" } }), false);
 });
