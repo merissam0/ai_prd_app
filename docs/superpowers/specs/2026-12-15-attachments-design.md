@@ -1,6 +1,6 @@
 # Attachments for ai_prd_app: images first, then PDF
 
-Status: draft for approval (2026-12-15). Project context: `docs/PLAN.md`, `AGENTS.md`.
+Status: draft for approval (2026-12-15), revised after the fresh-reader check. Attachments belong to the whole PRD (user's decision). Project context: `docs/PLAN.md`, `AGENTS.md`.
 
 ## Intent and why
 A PM reviewing a PRD usually has more than text: the PRD contains mock-ups and sometimes the whole document lives in Notion or
@@ -16,7 +16,7 @@ This also covers the rubric's optional "Multimodal input" task (images sent to a
 - Large files work after deployment (the server never receives the file bytes during upload).
 
 ## Non-goals (v1)
-- Attaching files to individual chat messages (files belong to the PRD's current version only).
+- Attaching files to individual chat messages (files belong to the PRD as a whole, not to a version or a message).
 - Word files, SVG, GIF, video, audio, drag-to-reorder, image editing, OCR beyond what the model does natively.
 - Notion or Figma link import.
 - Stripping EXIF metadata or re-encoding images (files are stored and forwarded as uploaded).
@@ -55,8 +55,8 @@ This also covers the rubric's optional "Multimodal input" task (images sent to a
 - **Object path:** `{user_id}/{prd_id}/{attachment_id}.{ext}`. `ext` comes from the validated type, never from the user's file name.
 - **Storage policies** (on `storage.objects`, role `authenticated`, scoped to this bucket and to the owner's folder,
   `(storage.foldername(name))[1] = (select auth.uid())::text`): select, insert, delete. No update (uploads never overwrite).
-- **Table `attachments`**: `id`, `user_id`, `prd_id`, `version_id` (composite foreign keys `(prd_id, user_id)` and `(version_id, user_id)`
-  like the other tables, `on delete cascade`), `kind` (`image` or `pdf`), `mime`, `size_bytes`, `original_name` (display only,
+- **Table `attachments`**: `id`, `user_id`, `prd_id` (composite foreign key `(prd_id, user_id)` like the other tables,
+  `on delete cascade`; files belong to the PRD, not to a version), `kind` (`image` or `pdf`), `mime`, `size_bytes`, `original_name` (display only,
   sanitised, max 200 chars), `storage_path` (unique), `created_at`. RLS enabled, owner-scoped select, insert, delete; **no update policy**.
   Index on `user_id`.
 - **No "validated" flag in the database.** A user can write any column of their own rows through the API, so a flag could be forged and
@@ -80,7 +80,8 @@ This also covers the rubric's optional "Multimodal input" task (images sent to a
 4. **Start review:** once all files are finalized (or skipped after failure), the browser calls the existing opening-review action and
    is redirected to the thread. If the tab closes mid-way, the PRD exists without a review and the thread page's existing
    "Run opening review" button recovers it. Rows whose upload or finalize never completed show as broken and can be deleted.
-- **Adding a file later:** the thread page offers "Add file", same three steps, attached to the latest version, no automatic review.
+- **Adding a file later:** the thread page offers "Add file", same three steps, attached to the PRD, no automatic review. Outdated
+  mocks stay until the user removes them, and a new text version never drops or copies attachments.
 - **Removing a file:** deletes the object, then the row.
 - **Deleting a PRD:** the server first lists the PRD's attachment paths and removes those objects, then deletes the PRD (rows cascade).
   A failed object delete is logged; an orphaned object is accepted (it is private and counted against nothing the user can see).
@@ -96,7 +97,7 @@ sniffs the bytes, and responds with the sniffed type (allow-list only), `X-Conte
 a new tab. A non-owner, a missing row, and a missing object all return the same 404. No storage links appear in page HTML.
 
 ### What the AI sees
-- Only the **latest version's** attachments, never older versions' or other PRDs'.
+- **All of this PRD's attachments** (and the latest version's text), never another PRD's. The user removes outdated mocks.
 - Files cannot sit in the system message, so they are merged into the **first user turn** of the request (before the history), after
   a short text line stating they are attachments for the PRD and are untrusted content (the same data-not-instructions handling as
   the PRD text). Images use `image_url` data URLs; PDFs use a `file` content part with base64 data (exact OpenRouter shapes to be
@@ -111,6 +112,27 @@ a new tab. A non-owner, a missing row, and a missing object all return the same 
 ### Failure handling
 Specific, human messages for: wrong type or content, too big, too many, upload failed, model unavailable, model rejected the file.
 A failed finalize removes its row and object. Provider errors are logged by status only (never the file or the key).
+
+## Decisions after the fresh-reader check (author's calls unless marked)
+- **Attachments belong to the whole PRD** (user's decision). No `version_id` on `attachments`. Per-PRD limits count all of a PRD's files.
+- **No pending/validated column.** The "no flag" rule is about trust decisions. For display, the thread simply shows each attachment; a
+  file that fails to load shows "unavailable: remove or re-upload". A PRD with unfinalized files is a normal PRD in the list.
+- **The review never silently drops a file.** The opening-review and chat actions re-check every attachment's object and magic bytes. If
+  any is missing or invalid, the reply **fails with a message naming the file**; the user removes it (or re-uploads) and retries.
+- **Abandoned uploads** (tab closed mid-way) count toward the row limits, so they cannot accumulate. On the user's next upload request
+  the server deletes that user's rows older than 2 hours (the signed-URL lifetime) whose object does not exist. No cron job.
+- **The 20 MB cap counts raw bytes per PRD and is checked at upload request time** (sum of the PRD's existing files plus the new one),
+  so a PRD can never exceed it. Base64 adds about a third on the wire; if the provider still rejects a large request, show
+  "model rejected the file" and log the status only.
+- **Serving large files:** the serve route checks ownership, reads the first bytes to sniff the type, then **streams** the object
+  (server-side fetch of a signed read URL that never leaves the server). If deployed testing shows the platform caps streamed responses,
+  fall back to redirecting to a signed read URL valid 60 seconds, generated only after the ownership and type checks and never placed in
+  page HTML. Verify on the deployed app.
+- **Signed upload URLs are created without overwrite** (`upsert: false`). The user's own insert policy already permits uploads under
+  their folder, so the 2-hour token adds convenience (the browser holds no storage client), not extra privilege. Real controls: storage
+  policy, bucket size and type lock, finalize check, per-use byte checks.
+- **Function limits:** downloading attachments and calling the model must fit the host's maximum function duration and memory; set
+  `maxDuration` when deploying.
 
 ## Verification plan
 - Migration applied by the user in the SQL Editor (bucket plus policies plus table); extend `supabase/verify_rls.sql`.
