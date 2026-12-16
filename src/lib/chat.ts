@@ -1,16 +1,12 @@
 import "server-only";
-import { attachmentParts, hasPdf, withAttachmentsInFirstUserTurn } from "@/lib/attachments/parts";
-import { modelAcceptsFiles, modelAcceptsImages } from "@/lib/attachments/model";
-import { checkReplyAttachments } from "@/lib/attachments/rules";
-import { AttachmentUnavailableError, listAttachments, readAttachmentBytes } from "@/lib/attachments/store";
 import { chatCompletion, configuredModel, OpenRouterError, type ChatMessage } from "@/lib/openrouter";
-import { classifyOpenRouterStatus, CREDITS_MESSAGE, REJECTED_ATTACHMENT_MESSAGE } from "@/lib/ai-errors";
+import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
 import { DAILY_REPLY_CAP } from "@/lib/limits";
 import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
 
 /** `code` lets callers show the right message even after a redirect. */
-export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists" | "attachment" | "credits";
+export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists" | "credits";
 
 export class ChatError extends Error {
   constructor(
@@ -49,48 +45,11 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   if (replayed[0]?.role === "assistant") {
     replayed.unshift({ role: "user", content: OPENING_INSTRUCTION });
   }
-  // Every attachment of this PRD rides along in the first user turn. Each file is re-checked on every
-  // use; one that is missing or not a real image fails the reply (no silent text-only review), and this
-  // happens before a reply is reserved so the user is not charged for it.
-  const attachments = await listAttachments(prdId);
-  let fileParts: ReturnType<typeof attachmentParts> = [];
-  if (attachments.length > 0) {
-    // Rows can be inserted directly through the API, so the limits are re-checked before downloading anything.
-    const within = checkReplyAttachments(attachments);
-    if (!within.ok) throw new ChatError(within.error, "attachment");
-    if (attachments.some((a) => a.kind === "image") && !(await modelAcceptsImages())) {
-      throw new ChatError(
-        "The configured AI model cannot read images. Remove the attachments or change the model.",
-        "attachment",
-      );
-    }
-    if (hasPdf(attachments) && !(await modelAcceptsFiles())) {
-      throw new ChatError(
-        "The configured AI model cannot read PDFs. Remove the PDF or change the model.",
-        "attachment",
-      );
-    }
-    try {
-      fileParts = attachmentParts(await Promise.all(attachments.map((a) => readAttachmentBytes(a))));
-    } catch (err) {
-      if (err instanceof AttachmentUnavailableError) {
-        throw new ChatError(
-          `The attachment “${err.fileName}” is missing or invalid. Remove it and try again.`,
-          "attachment",
-        );
-      }
-      throw err;
-    }
-  }
-
-  const messages: ChatMessage[] = withAttachmentsInFirstUserTurn(
-    [
-      { role: "system", content: systemPrompt(prd.persona, version.content, version.version_number) },
-      ...replayed,
-      { role: "user", content: userMessage ?? OPENING_INSTRUCTION },
-    ],
-    fileParts,
-  );
+  const messages: ChatMessage[] = [
+    { role: "system", content: systemPrompt(prd.persona, version.content, version.version_number) },
+    ...replayed,
+    { role: "user", content: userMessage ?? OPENING_INSTRUCTION },
+  ];
 
   if (!(await reserveReply(configuredModel()))) {
     throw new ChatError(
@@ -102,13 +61,12 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   const askedAt = new Date();
   let reply;
   try {
-    reply = await chatCompletion(messages, { pdf: hasPdf(attachments) });
+    reply = await chatCompletion(messages);
   } catch (err) {
     console.error("[chat] LLM call failed:", err instanceof Error ? err.message : "unknown error");
     if (err instanceof OpenRouterError) {
-      const failure = classifyOpenRouterStatus(err.status, hasPdf(attachments));
+      const failure = classifyOpenRouterStatus(err.status);
       if (failure === "credits") throw new ChatError(CREDITS_MESSAGE, "credits", { cause: err });
-      if (failure === "attachment") throw new ChatError(REJECTED_ATTACHMENT_MESSAGE, "attachment", { cause: err });
     }
     throw new ChatError("The AI reviewer is unavailable right now. Please try again.", "unavailable", {
       cause: err,

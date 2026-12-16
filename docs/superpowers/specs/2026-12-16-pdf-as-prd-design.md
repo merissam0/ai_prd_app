@@ -1,3 +1,5 @@
+> **Note (2026-12-16):** the separate attachment picker mentioned below was removed in PR #6. Only the text-extraction design here still applies.
+
 # Upload a PDF as the PRD — design (short)
 
 ## Intent

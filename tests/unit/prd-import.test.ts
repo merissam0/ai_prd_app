@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { prepareImportedText, suggestTitle, importErrorMessage, MIN_IMPORT_CHARS } from "../../src/lib/prd-import.ts";
+import { prepareImportedText, suggestTitle, importErrorMessage, isPdfBytes, MIN_IMPORT_CHARS } from "../../src/lib/prd-import.ts";
 
 const MAX = 40_000;
 const long = (n: number) => "word ".repeat(Math.ceil(n / 5)).slice(0, n);
@@ -94,4 +94,13 @@ test("error messages tell the user what to do and name the numbers", () => {
   const m = importErrorMessage({ ok: false, reason: "too_long", chars: 41_234 }, MAX);
   assert.match(m, /1,234/);
   assert.match(m, /40,000/);
+});
+
+test("isPdfBytes decides from the first bytes (%PDF-), not from a name or declared type", () => {
+  const enc = (t: string) => new TextEncoder().encode(t);
+  assert.equal(isPdfBytes(enc("%PDF-1.7\n...")), true);
+  assert.equal(isPdfBytes(enc("<html>not a pdf</html>")), false);
+  assert.equal(isPdfBytes(enc("%PDF")), false); // too short to carry the full signature
+  assert.equal(isPdfBytes(new Uint8Array(0)), false);
+  assert.equal(isPdfBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), false); // a PNG
 });

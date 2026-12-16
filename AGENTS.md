@@ -35,9 +35,9 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 
 ## Data and security rules
 
-- Tables: `prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`, `attachments` (plus the private storage bucket `prd-attachments`). Function: `reserve_ai_reply` (security invoker, executable by `authenticated` only). Apply migrations in order. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
+- Tables: `prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`. Function: `reserve_ai_reply` (security invoker, executable by `authenticated` only). Apply migrations in order. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
 - Every table has RLS enabled with owner-scoped policies `to authenticated` using `(select auth.uid()) = user_id`, and an index on `user_id`. Child tables use composite foreign keys `(parent_id, user_id)` so a row can only point at a parent the same user owns.
-- All database access goes through `src/lib/data.ts` and, for attachments, `src/lib/attachments/store.ts` (both `server-only`). Each function calls `requireUser()` (`src/lib/auth.ts`, uses `getUser()`) first and queries as the signed-in user. **The service_role key is never used.** Only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key are exposed to the browser.
+- All database access goes through `src/lib/data.ts` (`server-only`). Each function calls `requireUser()` (`src/lib/auth.ts`, uses `getUser()`) first and queries as the signed-in user. **The service_role key is never used.** Only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key are exposed to the browser.
 - `src/proxy.ts` redirects signed-out visitors to `/login`. That is a convenience, not the security boundary: data functions and Server Actions re-check the user, and RLS is the final lock.
 - Server Actions are public POST endpoints. Every action calls `requireUser()` and validates input with zod (`src/lib/schemas.ts`).
 - Auth errors are logged server-side by error code; users see generic messages.
@@ -48,17 +48,10 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 - On New PRD the user can paste text or choose a PDF. The PDF's text is extracted **in the browser** (`unpdf`, loaded only when a PDF is chosen; `src/lib/prd-import-client.ts`) and put in the PRD box for the user to check and edit. The server only ever receives ordinary PRD text, validated by the same zod schema, so there is no new trust boundary. The PDF itself is not uploaded or stored by this flow, and the reviewer reads text only (no images, designs, layout or tables); the UI says so.
 - Pure rules live in `src/lib/prd-import.ts` (unit tested): pages joined, control characters removed, at least 50 characters, never truncated (over 40,000 characters is refused with by-how-much). A scanned PDF (no text), a fake `.pdf` (checked by `%PDF-` bytes) and encrypted/damaged files each get a clear message asking the user to paste instead.
 
-## Image and PDF attachments
+## Text only: no attachments
 
-- A PRD can have PNG, JPEG or WebP mock-ups (5 MB each, 6 per PRD) and PDFs (10 MB each, 2 per PRD), at most 20 MB in total per PRD and 100 rows per user. They belong to the whole PRD, not to a version, and the AI sees all of them with every reply (they are billed as input tokens each time; a PDF is roughly 1,500 tokens per page, and there is no page cap).
-- Upload flow: a Server Action creates a row per file and returns one-use signed upload URLs; the browser `PUT`s each file straight to the private bucket (Vercel's request body limit rules out sending files through a Server Action); `finalizeAttachmentAction` then reads the stored object and checks its real size and magic bytes, deleting object and row on failure. The review runs only after that.
-- There is **no "validated" column**: a user can write their own rows, so a flag could be forged. The real bytes are re-checked on every use (serving and sending to the model). Rules live in `src/lib/attachments/rules.ts` (pure, unit tested).
-- Files are served only through `GET /api/attachments/[id]`, which checks ownership via RLS, sniffs the type from the bytes, and sends `nosniff`, a restrictive CSP and `no-store`. A missing row, another user's row and a missing object all return the same 404. Storage URLs are never put in page HTML.
-- Storage policies (`storage.objects`): owner folder only, no update; insert also requires the matching `attachments` row to exist. The bucket itself enforces a 10 MB limit and the image and PDF types. The `attachments.storage_path` check forces `{user_id}/{prd_id}/{id}.{ext}`.
-- PDFs: magic bytes `%PDF-`; sent as a `file` content part with a fixed name (`attachment-N.pdf`) and the request pins `plugins: [{ id: "file-parser", pdf: { engine: "native" } }]`, so OpenRouter's paid OCR engine is never used silently (a model that cannot take files makes the reply fail clearly). PDFs are served as a download (`Content-Disposition: attachment`), never rendered in our origin. Limits are enforced per kind in `rules.ts` and by the `enforce_attachment_limits` trigger (migration `20261217000000`). A 400/413/422 from OpenRouter while attachments are sent is reported as "the model could not read an attachment".
-- A missing or invalid attachment fails the reply with a message naming the file; it never silently falls back to text only. File names are never put in the prompt (untrusted text).
-- Abandoned uploads count toward the limits; a user's stale rows (older than the 2-hour signed-URL lifetime, with no object) are swept on their next upload request. Deleting a PRD removes its objects first.
-- Tests: `npm test` (unit) and `npm run test:integration` (cross-user and storage-lock checks against the live project; creates `att-*@mailinator.com` users).
+- The reviewer reads PRD text only. Image and PDF attachments were built (PRs #3 and #4) and then **removed** because the product decision is text only; the history is in git and `docs/reviews/`. Migration `20261218000000_remove_attachments.sql` drops the `attachments` table, its trigger function and the storage policies; the `prd-attachments` bucket is emptied and deleted by hand in the dashboard (Supabase blocks bucket deletes in SQL).
+- Tests: `npm test` (unit). There are no integration tests at the moment; a cross-user check on `prds`, `prd_versions` and `messages` is still to be written.
 
 ## Cache Components notes
 

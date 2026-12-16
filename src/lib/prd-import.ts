@@ -4,6 +4,15 @@
 /** Below this many characters the "PRD" is a title page or a failed extraction, not something worth reviewing. */
 export const MIN_IMPORT_CHARS = 50;
 
+/** Largest PDF the browser will try to read. */
+export const MAX_IMPORT_PDF_BYTES = 10 * 1024 * 1024;
+
+/** True when the bytes start with the PDF signature `%PDF-`. Decided from content, never from a file name or type. */
+export function isPdfBytes(bytes: Uint8Array): boolean {
+  const sig = [0x25, 0x50, 0x44, 0x46, 0x2d];
+  return bytes.length >= sig.length && sig.every((b, i) => bytes[i] === b);
+}
+
 export type PreparedText =
   | { ok: true; text: string }
   | { ok: false; reason: "empty" | "too_short" | "too_long"; chars: number };
