@@ -12,7 +12,7 @@ import { PERSONAS, PERSONA_LABELS, type FormState } from "@/lib/schemas";
 const field =
   "mt-1 w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
 
-export function NewPrdForm({ imagesEnabled }: { imagesEnabled: boolean }) {
+export function NewPrdForm({ imagesEnabled, pdfEnabled }: { imagesEnabled: boolean; pdfEnabled: boolean }) {
   const router = useRouter();
   const [files, setFiles] = useState<File[]>([]);
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
@@ -70,6 +70,7 @@ export function NewPrdForm({ imagesEnabled }: { imagesEnabled: boolean }) {
         files={files}
         onChange={setFiles}
         disabled={!imagesEnabled}
+        pdfEnabled={pdfEnabled}
         disabledReason="The configured AI model cannot read images, so attachments are switched off."
       />
       {state.error && (

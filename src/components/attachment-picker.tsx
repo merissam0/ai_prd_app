@@ -5,6 +5,9 @@ import {
   IMAGE_MIMES,
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_PRD,
+  MAX_PDF_BYTES,
+  MAX_PDFS_PER_PRD,
+  PDF_MIME,
   validateUploadRequest,
 } from "@/lib/attachments/rules";
 import { toMeta } from "@/lib/attachments/upload-client";
@@ -12,7 +15,7 @@ import { toMeta } from "@/lib/attachments/upload-client";
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /**
- * Choose mock-ups to attach. The checks here are for fast feedback only: the server checks again,
+ * Choose mock-ups and documents (images and PDFs) to attach. The checks here are for fast feedback only: the server checks again,
  * and checks the real bytes after upload.
  */
 export function AttachmentPicker({
@@ -20,29 +23,36 @@ export function AttachmentPicker({
   onChange,
   disabled,
   disabledReason,
+  pdfEnabled = true,
   alreadyAttached = { images: 0, pdfs: 0, bytes: 0 },
 }: {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
   disabledReason?: string;
+  /** False when the configured model cannot read PDFs: images still work, PDFs are refused with a message. */
+  pdfEnabled?: boolean;
   alreadyAttached?: { images: number; pdfs: number; bytes: number };
 }) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  const problem = files.length
+  const pdfProblem =
+    !pdfEnabled && files.some((f) => f.type === PDF_MIME)
+      ? { ok: false as const, error: "The configured AI model cannot read PDFs. Remove the PDF or attach images instead." }
+      : null;
+  const problem = pdfProblem ?? (files.length
     ? validateUploadRequest(files.map(toMeta), {
         prdImageCount: alreadyAttached.images,
         prdPdfCount: alreadyAttached.pdfs,
         prdBytes: alreadyAttached.bytes,
         userCount: 0,
       })
-    : null;
+    : null);
 
   return (
     <div className="space-y-2">
       <p id={`${id}-label`} className="text-sm font-medium">
-        Mock-ups and screenshots <span className="font-normal text-zinc-500">(optional)</span>
+        Mock-ups, screenshots and PDFs <span className="font-normal text-zinc-500">(optional)</span>
       </p>
       {disabled ? (
         <p className="text-sm text-zinc-500">{disabledReason ?? "Attachments are unavailable."}</p>
@@ -55,10 +65,10 @@ export function AttachmentPicker({
             type="file"
             multiple
             hidden
-            accept={IMAGE_MIMES.join(",")}
+            accept={[...IMAGE_MIMES, PDF_MIME].join(",")}
             aria-labelledby={`${id}-label`}
             onChange={(e) => {
-              onChange([...files, ...Array.from(e.target.files ?? [])].slice(0, MAX_IMAGES_PER_PRD + 1));
+              onChange([...files, ...Array.from(e.target.files ?? [])].slice(0, MAX_IMAGES_PER_PRD + MAX_PDFS_PER_PRD + 1));
               e.target.value = ""; // allow choosing the same file again
             }}
           />
@@ -71,8 +81,9 @@ export function AttachmentPicker({
             {files.length > 0 ? "Add more files" : "Choose files"}
           </button>
           <p id={`${id}-hint`} className="text-xs text-zinc-500">
-            PNG, JPEG or WebP, up to {MAX_IMAGE_BYTES / 1024 / 1024} MB each, {MAX_IMAGES_PER_PRD} per PRD. They are sent
-            to the AI reviewer with every reply, so more images use more of your tokens.
+            Images (PNG, JPEG, WebP): up to {MAX_IMAGE_BYTES / 1024 / 1024} MB each, {MAX_IMAGES_PER_PRD} per PRD. PDFs: up
+            to {MAX_PDF_BYTES / 1024 / 1024} MB each, {MAX_PDFS_PER_PRD} per PRD. Everything attached is sent to the AI
+            reviewer with every reply, so it uses your tokens each time. A PDF costs roughly 1,500 tokens per page.
           </p>
         </>
       )}
