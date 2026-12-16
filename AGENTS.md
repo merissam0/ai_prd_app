@@ -51,7 +51,7 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 ## Text only: no attachments
 
 - The reviewer reads PRD text only. Image and PDF attachments were built (PRs #3 and #4) and then **removed** because the product decision is text only; the history is in git and `docs/reviews/`. Migration `20261218000000_remove_attachments.sql` drops the `attachments` table, its trigger function and the storage policies; the `prd-attachments` bucket is emptied and deleted by hand in the dashboard (Supabase blocks bucket deletes in SQL).
-- Tests: `npm test` (unit) and `npm run test:integration` (cross-user privacy check against the live project: two throwaway users, `tests/integration/cross-user-isolation.test.mjs`; it creates `att-*@mailinator.com` users, delete them in Supabase now and then).
+- Tests: `npm test` (unit) and `npm run test:integration` (cross-user privacy check, `tests/integration/cross-user-isolation.test.mjs`). The integration run needs `.env.local`, the live project with all migrations applied and "Confirm email" off; run it alone (tests share state and depend on order). It signs up two `att-*@mailinator.com` users each run and cannot remove them or their insert-only `ai_usage` rows: delete the users in Supabase now and then. The cap it checks comes from `DAILY_REPLY_CAP`, which must equal the SQL constant.
 
 ## Cache Components notes
 
