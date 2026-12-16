@@ -33,6 +33,12 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 - The PRD is untrusted text. `src/lib/prompts.ts` neutralises `<prd` / `</prd` inside it and the prompt tells the model to treat it as data. That is a mitigation, not a guarantee: the model is only asked to comply.
 - Each reply is saved with its model and token counts. The daily cap (40, UTC day) lives in the database function `public.reserve_ai_reply`, which counts and inserts into `ai_usage` atomically under a per-user lock, so parallel requests cannot exceed it. `ai_usage` is insert-only with no link to PRDs, so deleting a PRD cannot reset usage. The cap is hardcoded in SQL (a parameter could be abused by calling the function directly): keep `DAILY_REPLY_CAP` in `src/lib/limits.ts` equal to it. A failed AI call still uses up a reservation. Each user can also keep at most 50 PRDs.
 
+## Reviewer replies and wording
+
+- The reviewer writes Markdown; assistant replies are rendered with `react-markdown` + `remark-gfm` (`src/components/markdown-message.tsx`). The user's own messages stay plain text. Safety settings are in `src/lib/markdown-config.ts` (unit tested by rendering real Markdown): raw HTML is skipped, **images are removed** (an image URL in a reply could make the browser send model-chosen text to a stranger) and **links are shown as plain text** (a clickable link written by a prompt-injected PRD is a phishing path; replies never need one). There is no site CSP yet; add one with the deploy hardening.
+- The opening review has a fixed shape (set in `OPENING_INSTRUCTION` in `src/lib/prompts.ts`): "Biggest gaps" as numbered headings with a severity tag, a quoted PRD passage, "Why it matters", "Suggested fix"; then "Questions to answer before sharing"; "What is solid"; and a closing line inviting the PM to continue. A blank line between the two bold labels matters: without it Markdown merges them into one paragraph. The model follows the shape but it is a request, not a guarantee: the renderer works with any Markdown.
+- Tone: the app invites a conversation, not an argument. Avoid "push back" / "argue" in UI copy and prompts. Three starter prompts appear under the message box after the opening review; they only fill the box.
+
 ## Data and security rules
 
 - Tables: `prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`. Function: `reserve_ai_reply` (security invoker, executable by `authenticated` only). Apply migrations in order. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
@@ -63,6 +69,17 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 
 - The reviewer reads PRD text only. Image and PDF attachments were built (PRs #3 and #4) and then **removed** because the product decision is text only; the history is in git and `docs/reviews/`. Migration `20261218000000_remove_attachments.sql` drops the `attachments` table, its trigger function and the storage policies; the `prd-attachments` bucket is emptied and deleted by hand in the dashboard (Supabase blocks bucket deletes in SQL).
 - Tests: `npm test` (unit) and `npm run test:integration` (cross-user privacy check, `tests/integration/cross-user-isolation.test.mjs`). The integration run needs `.env.local`, the live project with all migrations applied and "Confirm email" off; run it alone (tests share state and depend on order). It signs up two `att-*@mailinator.com` users each run and cannot remove them or their insert-only `ai_usage` rows: delete the users in Supabase now and then. The cap it checks comes from `DAILY_REPLY_CAP`, which must equal the SQL constant.
+
+## Deploy checklist: turn on sign-up email confirmation
+
+The code is ready (see "Password reset and password field"); the dashboard toggle is OFF until deploy. In this order, so nobody can sign up before it all works:
+1. **Site URL:** Supabase > Authentication > URL Configuration: set Site URL to the Vercel address. Emailed links are built from it.
+2. **Custom SMTP:** Authentication > Emails (SMTP Settings): add a provider (for example Resend) and verify the sender. The built-in sender is far too limited (its docs, https://supabase.com/docs/guides/auth/passwords, said 2 emails an hour when this was written; limits change).
+3. **Template:** Authentication > Email Templates > Confirm signup: link `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`, then Save. (Reset Password uses `type=recovery`.)
+4. **Toggle:** Authentication > Providers > Email: switch on **Confirm email**, save.
+5. **Test with your own inbox:** sign up shows "We sent a confirmation link"; the link shows a Continue button, then lands signed in; signing in unconfirmed shows "Please confirm your email first" with Resend (check that a wrong password still shows only "Invalid email or password"); signing up with an existing address gives the same notice as a new one; accounts created while the toggle was off should still sign in (assumed, unverified).
+6. **Tests:** `npm run test:integration` signs up its own users and expects a session, so run it with the toggle off or against a separate test project.
+Also at deploy: Vercel environment variables, security headers, and the security scans.
 
 ## Cache Components notes
 

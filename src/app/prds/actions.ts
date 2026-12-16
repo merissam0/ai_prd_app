@@ -69,14 +69,14 @@ export async function sendMessageAction(_prev: FormState, formData: FormData): P
   await requireUser();
   const raw = { prdId: String(formData.get("prdId") ?? ""), content: String(formData.get("content") ?? "") };
   const parsed = messageSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0].message, values: { content: raw.content } };
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   try {
     await replyInThread(parsed.data.prdId, parsed.data.content);
   } catch (err) {
-    if (err instanceof ChatError) return { error: err.userMessage, values: { content: raw.content } };
+    if (err instanceof ChatError) return { error: err.userMessage };
     console.error("[chat] send failed:", err);
-    return { error: "Something went wrong. Please try again.", values: { content: raw.content } };
+    return { error: "Something went wrong. Please try again." };
   }
   revalidatePath(`/prds/${parsed.data.prdId}`);
   return {};

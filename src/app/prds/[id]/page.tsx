@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
+import { MarkdownMessage } from "@/components/markdown-message";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReviewButton } from "@/components/opening-review-button";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
@@ -95,7 +96,11 @@ async function Thread({
                   : "max-w-[95%] rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800"
               }
             >
-              <p className="whitespace-pre-wrap">{m.content}</p>
+              {m.role === "assistant" ? (
+                <MarkdownMessage>{m.content}</MarkdownMessage>
+              ) : (
+                <p className="whitespace-pre-wrap">{m.content}</p>
+              )}
               {m.role === "assistant" && m.model && (
                 <p className="mt-2 text-xs text-zinc-500">
                   {m.model}
@@ -109,7 +114,7 @@ async function Thread({
         )}
       </div>
 
-      {messages.length > 0 && <MessageForm prdId={prd.id} />}
+      {messages.length > 0 && <MessageForm prdId={prd.id} showStarters={messages.length === 1 && messages[0].role === "assistant"} />}
     </div>
   );
 }
