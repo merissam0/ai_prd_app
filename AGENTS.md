@@ -35,13 +35,24 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 
 ## Data and security rules
 
-- Tables: `prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`. Function: `reserve_ai_reply` (security invoker, executable by `authenticated` only). Apply migrations in order. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
+- Tables: `prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`, `attachments` (plus the private storage bucket `prd-attachments`). Function: `reserve_ai_reply` (security invoker, executable by `authenticated` only). Apply migrations in order. Schema: `supabase/migrations/`. Verification queries: `supabase/verify_rls.sql`.
 - Every table has RLS enabled with owner-scoped policies `to authenticated` using `(select auth.uid()) = user_id`, and an index on `user_id`. Child tables use composite foreign keys `(parent_id, user_id)` so a row can only point at a parent the same user owns.
-- All database access goes through `src/lib/data.ts` (`server-only`). Each function calls `requireUser()` (`src/lib/auth.ts`, uses `getUser()`) first and queries as the signed-in user. **The service_role key is never used.** Only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key are exposed to the browser.
+- All database access goes through `src/lib/data.ts` and, for attachments, `src/lib/attachments/store.ts` (both `server-only`). Each function calls `requireUser()` (`src/lib/auth.ts`, uses `getUser()`) first and queries as the signed-in user. **The service_role key is never used.** Only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key are exposed to the browser.
 - `src/proxy.ts` redirects signed-out visitors to `/login`. That is a convenience, not the security boundary: data functions and Server Actions re-check the user, and RLS is the final lock.
 - Server Actions are public POST endpoints. Every action calls `requireUser()` and validates input with zod (`src/lib/schemas.ts`).
 - Auth errors are logged server-side by error code; users see generic messages.
 - Never put secrets in `NEXT_PUBLIC_*` variables or commit `.env.local` (`.env.example` lists the variable names).
+
+## Image attachments
+
+- A PRD can have PNG, JPEG or WebP mock-ups (5 MB each, 6 per PRD, 20 MB per PRD, 100 rows per user). They belong to the whole PRD, not to a version, and the AI sees all of them with every reply (they are billed as input tokens each time).
+- Upload flow: a Server Action creates a row per file and returns one-use signed upload URLs; the browser `PUT`s each file straight to the private bucket (Vercel's request body limit rules out sending files through a Server Action); `finalizeAttachmentAction` then reads the stored object and checks its real size and magic bytes, deleting object and row on failure. The review runs only after that.
+- There is **no "validated" column**: a user can write their own rows, so a flag could be forged. The real bytes are re-checked on every use (serving and sending to the model). Rules live in `src/lib/attachments/rules.ts` (pure, unit tested).
+- Files are served only through `GET /api/attachments/[id]`, which checks ownership via RLS, sniffs the type from the bytes, and sends `nosniff`, a restrictive CSP and `no-store`. A missing row, another user's row and a missing object all return the same 404. Storage URLs are never put in page HTML.
+- Storage policies (`storage.objects`): owner folder only, no update; insert also requires the matching `attachments` row to exist. The bucket itself enforces a 10 MB limit and the image types. The `attachments.storage_path` check forces `{user_id}/{prd_id}/{id}.{ext}`.
+- A missing or invalid attachment fails the reply with a message naming the file; it never silently falls back to text only. File names are never put in the prompt (untrusted text).
+- Abandoned uploads count toward the limits; a user's stale rows (older than the 2-hour signed-URL lifetime, with no object) are swept on their next upload request. Deleting a PRD removes its objects first.
+- Tests: `npm test` (unit) and `npm run test:integration` (cross-user and storage-lock checks against the live project; creates `att-*@mailinator.com` users).
 
 ## Cache Components notes
 

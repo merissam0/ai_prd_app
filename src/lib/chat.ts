@@ -1,11 +1,15 @@
 import "server-only";
+import { attachmentParts, withAttachmentsInFirstUserTurn } from "@/lib/attachments/parts";
+import { modelAcceptsImages } from "@/lib/attachments/model";
+import { checkReplyAttachments } from "@/lib/attachments/rules";
+import { AttachmentUnavailableError, listAttachments, readAttachmentBytes } from "@/lib/attachments/store";
 import { chatCompletion, configuredModel, type ChatMessage } from "@/lib/openrouter";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
 import { DAILY_REPLY_CAP } from "@/lib/limits";
 import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
 
 /** `code` lets callers show the right message even after a redirect. */
-export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists";
+export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists" | "attachment";
 
 export class ChatError extends Error {
   constructor(
@@ -44,11 +48,42 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   if (replayed[0]?.role === "assistant") {
     replayed.unshift({ role: "user", content: OPENING_INSTRUCTION });
   }
-  const messages: ChatMessage[] = [
-    { role: "system", content: systemPrompt(prd.persona, version.content, version.version_number) },
-    ...replayed,
-    { role: "user", content: userMessage ?? OPENING_INSTRUCTION },
-  ];
+  // Every attachment of this PRD rides along in the first user turn. Each file is re-checked on every
+  // use; one that is missing or not a real image fails the reply (no silent text-only review), and this
+  // happens before a reply is reserved so the user is not charged for it.
+  const attachments = await listAttachments(prdId);
+  let imageParts: ReturnType<typeof attachmentParts> = [];
+  if (attachments.length > 0) {
+    // Rows can be inserted directly through the API, so the limits are re-checked before downloading anything.
+    const within = checkReplyAttachments(attachments);
+    if (!within.ok) throw new ChatError(within.error, "attachment");
+    if (!(await modelAcceptsImages())) {
+      throw new ChatError(
+        "The configured AI model cannot read images. Remove the attachments or change the model.",
+        "attachment",
+      );
+    }
+    try {
+      imageParts = attachmentParts(await Promise.all(attachments.map((a) => readAttachmentBytes(a))));
+    } catch (err) {
+      if (err instanceof AttachmentUnavailableError) {
+        throw new ChatError(
+          `The attachment “${err.fileName}” is missing or invalid. Remove it and try again.`,
+          "attachment",
+        );
+      }
+      throw err;
+    }
+  }
+
+  const messages: ChatMessage[] = withAttachmentsInFirstUserTurn(
+    [
+      { role: "system", content: systemPrompt(prd.persona, version.content, version.version_number) },
+      ...replayed,
+      { role: "user", content: userMessage ?? OPENING_INSTRUCTION },
+    ],
+    imageParts,
+  );
 
   if (!(await reserveReply(configuredModel()))) {
     throw new ChatError(

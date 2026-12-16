@@ -1,5 +1,5 @@
 -- Run in the Supabase SQL Editor AFTER the migrations. Read-only checks.
--- Expected policy counts: ai_usage 2, messages 3, prd_versions 3, prds 4, user_settings 4.
+-- Expected policy counts: ai_usage 2, attachments 3, messages 3, prd_versions 3, prds 4, user_settings 4.
 
 -- 1) Every table should show rls_enabled = true.
 select c.relname as table_name, c.relrowsecurity as rls_enabled
@@ -18,7 +18,7 @@ order by tablename, cmd;
 select table_name, privilege_type
 from information_schema.role_table_grants
 where table_schema = 'public' and grantee = 'anon'
-  and table_name in ('prds', 'prd_versions', 'messages', 'user_settings', 'ai_usage');
+  and table_name in ('prds', 'prd_versions', 'messages', 'user_settings', 'ai_usage', 'attachments');
 
 -- 4) Every table should have an index covering user_id.
 select tablename, indexname, indexdef
@@ -41,3 +41,13 @@ select
 -- 7) ai_usage should have only user_id, model, id, created_at (token columns were dropped).
 select column_name from information_schema.columns
 where table_schema = 'public' and table_name = 'ai_usage' order by ordinal_position;
+
+-- 8) Storage bucket: expect one row, public = false, file_size_limit = 10485760, three image types.
+select id, public, file_size_limit, allowed_mime_types
+from storage.buckets where id = 'prd-attachments';
+
+-- 9) Storage policies for the bucket: expect exactly three (select, insert, delete), all for {authenticated}.
+select policyname, cmd, roles
+from pg_policies
+where schemaname = 'storage' and tablename = 'objects' and policyname like 'attachments_objects_%'
+order by cmd;

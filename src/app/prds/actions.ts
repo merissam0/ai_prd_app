@@ -3,10 +3,11 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
+import { removeAllForPrd, requestUploads } from "@/lib/attachments/store";
 import { ChatError, replyInThread } from "@/lib/chat";
 import { countPrds, createPrd, deletePrd } from "@/lib/data";
 import { MAX_PRDS_PER_USER } from "@/lib/limits";
-import { messageSchema, newPrdSchema, type FormState } from "@/lib/schemas";
+import { fileListSchema, messageSchema, newPrdSchema, type FormState } from "@/lib/schemas";
 import { z } from "zod";
 
 // Every action re-checks the session itself. Server Actions are public POST endpoints,
@@ -25,7 +26,34 @@ export async function createPrdAction(_prev: FormState, formData: FormData): Pro
   if ((await countPrds()) >= MAX_PRDS_PER_USER) {
     return { error: `You can keep up to ${MAX_PRDS_PER_USER} PRDs. Delete one to add another.`, values: raw };
   }
+
+  // Files travel as metadata only; the browser uploads the bytes straight to storage afterwards.
+  let files: z.infer<typeof fileListSchema> = [];
+  const rawFiles = String(formData.get("files") ?? "");
+  if (rawFiles) {
+    let json: unknown;
+    try {
+      json = JSON.parse(rawFiles);
+    } catch {
+      return { error: "Could not read the attached files. Please choose them again.", values: raw };
+    }
+    const parsedFiles = fileListSchema.safeParse(json);
+    if (!parsedFiles.success) return { error: "Could not read the attached files. Please choose them again.", values: raw };
+    files = parsedFiles.data;
+  }
+
   const prdId = await createPrd(parsed.data);
+
+  if (files.length > 0) {
+    // With files, the review waits until they are uploaded and checked (the browser then calls
+    // requestOpeningReviewAction), so the reviewer sees the mock-ups.
+    const slots = await requestUploads(prdId, files);
+    if (!slots.ok) {
+      await deletePrd(prdId); // nothing was uploaded yet, so don't leave a PRD the user thinks failed
+      return { error: slots.error, values: raw };
+    }
+    return { prdId, uploads: slots.uploads, values: raw };
+  }
 
   // The PRD is saved either way. If the opening review fails, the thread page explains why
   // (via ?review=<code>) and offers a retry.
@@ -81,6 +109,10 @@ export async function sendMessageAction(_prev: FormState, formData: FormData): P
 export async function deletePrdAction(formData: FormData) {
   await requireUser();
   const id = z.uuid().safeParse(formData.get("prdId"));
-  if (id.success) await deletePrd(id.data);
+  if (id.success) {
+    // Files first: rows vanish with the PRD, but storage objects would be left behind with nothing to find them by.
+    await removeAllForPrd(id.data);
+    await deletePrd(id.data);
+  }
   redirect("/");
 }

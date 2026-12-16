@@ -1,8 +1,9 @@
 import "server-only";
 import { z } from "zod";
+import type { ContentPart } from "@/lib/attachments/parts";
 import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
 const responseSchema = z.object({
   model: z.string().optional(),
