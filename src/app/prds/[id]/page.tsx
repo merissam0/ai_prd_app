@@ -62,7 +62,7 @@ async function Thread({
           >
             <input type="hidden" name="prdId" value={prd.id} />
             <p className="mb-2">Delete this PRD and its whole conversation? This cannot be undone.</p>
-            <button type="submit" className="rounded-xl bg-danger-text px-3 py-1 font-medium text-surface hover:brightness-110">
+            <button type="submit" className="rounded-xl bg-danger-text px-3 py-1 font-medium text-surface hover:brightness-95">
               Yes, delete
             </button>
           </form>

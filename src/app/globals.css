@@ -10,6 +10,7 @@
  * this file and fails if a text/background pair drops below 4.5:1 contrast. Keep every value a 6-digit hex.
  */
 :root {
+  color-scheme: light;
   --background: #f6f7fd;
   --surface: #ffffff;
   --line: #e3e6f3;
@@ -29,23 +30,24 @@
 }
 
 :root[data-theme="dark"] {
-    --background: #0e0f1a;
-    --surface: #15172a;
-    --line: #2a2d4a;
-    --foreground: #e8e9f5;
-    --muted: #a3a8cc;
-    --accent: #6659ec;
-    --accent-end: #7c3aed;
-    --on-accent: #ffffff;
-    --accent-soft: #1f2252;
-    --accent-text: #c7cbf5;
-    --danger-text: #fca5a5;
-    --danger-soft: #3b1620;
-    --warning-text: #fcd34d;
-    --warning-soft: #3a2a0a;
-    --success-text: #86efac;
-    --success-soft: #0f2e1b;
-  }
+  color-scheme: dark; /* native scrollbars, file picker, autofill and <details> markers follow the theme */
+  --background: #0e0f1a;
+  --surface: #15172a;
+  --line: #2a2d4a;
+  --foreground: #e8e9f5;
+  --muted: #a3a8cc;
+  --accent: #6659ec;
+  --accent-end: #7c3aed;
+  --on-accent: #ffffff;
+  --accent-soft: #1f2252;
+  --accent-text: #c7cbf5;
+  --danger-text: #fca5a5;
+  --danger-soft: #3b1620;
+  --warning-text: #fcd34d;
+  --warning-soft: #3a2a0a;
+  --success-text: #86efac;
+  --success-soft: #0f2e1b;
+}
 
 @theme inline {
   --color-background: var(--background);

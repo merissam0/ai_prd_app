@@ -6,7 +6,7 @@ import { ui } from "@/lib/ui";
 const STEPS = [
   { title: "Paste or upload", text: "Paste a near-final PRD, or choose a PDF and check the extracted text. The reviewer reads text only." },
   { title: "Get a first-pass review", text: "The opening review lists the biggest gaps first, each with a severity, the passage it is about, and a suggested fix, then the questions to answer before you share." },
-  { title: "Talk it through", text: "Ask follow-ups, share your reasoning, or paste a fix. Pick a lens: " + Object.values(PERSONA_LABELS).join(", ") + "." },
+  { title: "Talk it through", text: "Ask follow-ups, share your reasoning, or paste a fix. Choose the reviewer's lens when you add a PRD: " + Object.values(PERSONA_LABELS).join(", ") + "." },
 ];
 
 /** What signed-out visitors see at "/". No data is read here. */
@@ -19,8 +19,7 @@ export function Landing() {
           Stress-test your PRD <span className="bg-gradient-to-br from-accent to-accent-end bg-clip-text text-transparent">before it goes to review</span>
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-muted">
-          Paste a mostly complete PRD and talk it through with an AI reviewer that finds the gaps first, so the
-          questions your reviewers would ask are already answered.
+          Paste a mostly complete PRD and talk it through with an AI reviewer that finds the gaps first, so you can answer the likely questions first.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <Link href="/signup" className={ui.btn}>
@@ -41,7 +40,7 @@ export function Landing() {
         ))}
       </section>
       <p className="text-center text-xs text-muted">
-        Your PRDs are private to your account. Up to {DAILY_REPLY_CAP} reviewer replies per day.
+        Your PRDs are visible only to your account in the app. Reviews are written by an AI model, so the PRD text is sent to an AI provider to produce them. Up to {DAILY_REPLY_CAP} reviewer replies per day.
       </p>
     </div>
   );

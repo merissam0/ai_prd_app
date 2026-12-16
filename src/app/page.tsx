@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Landing } from "@/components/landing";
 import { listPrds } from "@/lib/data";
@@ -17,8 +18,16 @@ export default function Home() {
 
 async function HomeContent() {
   const supabase = await createClient();
+  // Same order as the proxy: the cookie's signature first (local), then the user. After getUser() fails the client
+  // forgets the session, so the signature has to be read before it.
+  const { data: claims } = await supabase.auth.getClaims();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) return <Landing />;
+  if (!data.user) {
+    // A signature that still verifies while the user is gone (deleted user, revoked session) would bounce /login back
+    // here forever, so clear it the way requireUser() does.
+    if (claims?.claims) redirect("/auth/reset-session");
+    return <Landing />;
+  }
   return (
     <>
       <div className="flex items-center justify-between">

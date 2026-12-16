@@ -71,6 +71,8 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 - Light/dark: `<html data-theme>` is set before first paint by `THEME_SCRIPT` (`src/lib/theme.ts`, a fixed string, unit tested: saved choice, else OS setting, else light if storage is blocked); the header toggle (`theme-toggle.tsx`) flips it and saves it in `localStorage`. Tailwind's `dark:` variant follows `data-theme` (`@custom-variant` in `globals.css`). `tests/unit/theme-contrast.test.ts` reads the real CSS and fails if any text/background pair is under 4.5:1 contrast in either theme (it caught a dark-mode button at 4.47:1). Keep every token a 6-digit hex.
 - Signed-out landing page: `/` shows `src/components/landing.tsx` to visitors and the PRD list to signed-in users (`routeAccess` allows `/` for everyone; the list itself still calls `requireUser()`).
 - Gap headings "N. Title (Severity: High|Medium|Low)" in a review become a coloured pill (`splitSeverity` in `src/lib/severity.ts`, unit tested; anything else renders as a plain heading).
+- `THEME_SCRIPT` is an inline script in `<head>`: when the site CSP is added at deploy, it needs a nonce or a hash.
+- `/` for a visitor whose cookie signature still verifies but whose user is gone (revoked session) redirects to `/auth/reset-session`, like `requireUser()`; without that the landing page's Sign in link bounced back to `/` in a loop (found by both reviews, re-checked live by revoking a session).
 - After editing `globals.css`, the dev server may keep serving the old compiled CSS (a plain `touch` did not refresh it; a real content change did).
 
 ## Text only: no attachments

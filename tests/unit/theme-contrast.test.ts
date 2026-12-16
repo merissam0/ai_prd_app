@@ -38,7 +38,14 @@ const PAIRS: [string, string][] = [
   ["warning-text", "warning-soft"],
   ["success-text", "success-soft"],
   ["danger-text", "surface"],
+  ["surface", "danger-text"], // the Delete confirmation button: surface-coloured text on a danger-text fill
+  ["muted", "accent-soft"], // chips, code blocks, placeholders on tinted fills
+  ["accent-text", "background"], // the header logo
+  ["foreground", "accent-soft"], // your own message bubbles
 ];
+
+// Non-text contrast (focus ring, 3:1) against the page and card backgrounds.
+const RING_PAIRS: [string, string][] = [["accent", "background"], ["accent", "surface"]];
 
 for (const name of ["light", "dark"] as const) {
   test(`${name} theme: every text and background pair has at least 4.5:1 contrast`, () => {
@@ -48,10 +55,14 @@ for (const name of ["light", "dark"] as const) {
       const r = ratio(vars[fg], vars[bg]);
       assert.ok(r >= 4.5, `${name}: --${fg} (${vars[fg]}) on --${bg} (${vars[bg]}) is ${r.toFixed(2)}:1`);
     }
+    for (const [fg, bg] of RING_PAIRS) {
+      const r = ratio(vars[fg], vars[bg]);
+      assert.ok(r >= 3, `${name}: focus ring --${fg} on --${bg} is ${r.toFixed(2)}:1, needs 3:1`);
+    }
   });
 }
 
-/** The dark theme lives in a media query: the light variables first, overridden by the ones inside it. */
+/** The dark theme lives in :root[data-theme="dark"]: the light variables first, overridden by the ones inside it. */
 function darkVars(): Record<string, string> {
   const light = themeVars(":root {");
   const start = css.indexOf(':root[data-theme="dark"]');
