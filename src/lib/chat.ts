@@ -1,10 +1,10 @@
 import "server-only";
-import { attachmentParts, withAttachmentsInFirstUserTurn } from "@/lib/attachments/parts";
-import { modelAcceptsImages } from "@/lib/attachments/model";
+import { attachmentParts, hasPdf, withAttachmentsInFirstUserTurn } from "@/lib/attachments/parts";
+import { modelAcceptsFiles, modelAcceptsImages } from "@/lib/attachments/model";
 import { checkReplyAttachments } from "@/lib/attachments/rules";
 import { AttachmentUnavailableError, listAttachments, readAttachmentBytes } from "@/lib/attachments/store";
 import { chatCompletion, configuredModel, OpenRouterError, type ChatMessage } from "@/lib/openrouter";
-import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
+import { classifyOpenRouterStatus, CREDITS_MESSAGE, REJECTED_ATTACHMENT_MESSAGE } from "@/lib/ai-errors";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
 import { DAILY_REPLY_CAP } from "@/lib/limits";
 import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
@@ -53,19 +53,25 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   // use; one that is missing or not a real image fails the reply (no silent text-only review), and this
   // happens before a reply is reserved so the user is not charged for it.
   const attachments = await listAttachments(prdId);
-  let imageParts: ReturnType<typeof attachmentParts> = [];
+  let fileParts: ReturnType<typeof attachmentParts> = [];
   if (attachments.length > 0) {
     // Rows can be inserted directly through the API, so the limits are re-checked before downloading anything.
     const within = checkReplyAttachments(attachments);
     if (!within.ok) throw new ChatError(within.error, "attachment");
-    if (!(await modelAcceptsImages())) {
+    if (attachments.some((a) => a.kind === "image") && !(await modelAcceptsImages())) {
       throw new ChatError(
         "The configured AI model cannot read images. Remove the attachments or change the model.",
         "attachment",
       );
     }
+    if (hasPdf(attachments) && !(await modelAcceptsFiles())) {
+      throw new ChatError(
+        "The configured AI model cannot read PDFs. Remove the PDF or change the model.",
+        "attachment",
+      );
+    }
     try {
-      imageParts = attachmentParts(await Promise.all(attachments.map((a) => readAttachmentBytes(a))));
+      fileParts = attachmentParts(await Promise.all(attachments.map((a) => readAttachmentBytes(a))));
     } catch (err) {
       if (err instanceof AttachmentUnavailableError) {
         throw new ChatError(
@@ -83,7 +89,7 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
       ...replayed,
       { role: "user", content: userMessage ?? OPENING_INSTRUCTION },
     ],
-    imageParts,
+    fileParts,
   );
 
   if (!(await reserveReply(configuredModel()))) {
@@ -96,11 +102,13 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   const askedAt = new Date();
   let reply;
   try {
-    reply = await chatCompletion(messages);
+    reply = await chatCompletion(messages, { pdf: hasPdf(attachments) });
   } catch (err) {
     console.error("[chat] LLM call failed:", err instanceof Error ? err.message : "unknown error");
-    if (err instanceof OpenRouterError && classifyOpenRouterStatus(err.status) === "credits") {
-      throw new ChatError(CREDITS_MESSAGE, "credits", { cause: err });
+    if (err instanceof OpenRouterError) {
+      const failure = classifyOpenRouterStatus(err.status, attachments.length > 0);
+      if (failure === "credits") throw new ChatError(CREDITS_MESSAGE, "credits", { cause: err });
+      if (failure === "attachment") throw new ChatError(REJECTED_ATTACHMENT_MESSAGE, "attachment", { cause: err });
     }
     throw new ChatError("The AI reviewer is unavailable right now. Please try again.", "unavailable", {
       cause: err,

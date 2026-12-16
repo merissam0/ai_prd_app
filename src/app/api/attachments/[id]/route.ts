@@ -27,6 +27,8 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
         // Even if something ever slipped through as HTML or SVG, it could not run or load anything.
         "content-security-policy": "default-src 'none'; sandbox",
         "cache-control": "private, no-store",
+        // PDFs are always a download, never rendered inside our origin. The name is fixed on purpose: the stored name is untrusted.
+        ...(mime === "application/pdf" ? { "content-disposition": 'attachment; filename="attachment.pdf"' } : {}),
       },
     });
   } catch (err) {
