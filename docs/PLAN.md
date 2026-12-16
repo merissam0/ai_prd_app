@@ -131,6 +131,6 @@ Still to do:
 
 ## Attachments (added 2026-12-15, reverses the earlier "paste only" non-goal)
 
-PRDs often contain mock-ups, so a text-only paste was a poor experience. PR A adds image attachments (PNG, JPEG, WebP); PR B will add PDF. Design: `docs/superpowers/specs/2026-12-15-attachments-design.md`. Plan: `docs/superpowers/plans/2026-12-15-image-attachments.md`. Rules and flow are summarised in `AGENTS.md`.
+PRDs often contain mock-ups, so a text-only paste was a poor experience. PR A added image attachments (PNG, JPEG, WebP); PR B adds PDF (10 MB, 2 per PRD, native parsing engine pinned, download-only serving). Plan B: `docs/superpowers/plans/2026-12-16-pdf-attachments.md`. Design: `docs/superpowers/specs/2026-12-15-attachments-design.md`. Plan: `docs/superpowers/plans/2026-12-15-image-attachments.md`. Rules and flow are summarised in `AGENTS.md`.
 
 Found by verifying against the live project (not by reading code): the abandoned-upload sweep never removed anything, because storage `exists()` reports a missing object as `data: false` together with a `NoSuchKey` error and the code treated any error as "unsure". Fixed with a unit-tested `isObjectMissing`.
