@@ -31,6 +31,7 @@ export function NewPrdForm({ imagesEnabled, pdfEnabled }: { imagesEnabled: boole
     const result = await extractPrdText(file);
     setImporting(false);
     if (!result.ok) {
+      setImported(null);
       setImportError(result.error);
       return;
     }
@@ -66,6 +67,7 @@ export function NewPrdForm({ imagesEnabled, pdfEnabled }: { imagesEnabled: boole
           required
           maxLength={MAX_TITLE_CHARS}
           value={title}
+          readOnly={importing}
           onChange={(e) => setTitle(e.target.value)}
           className={field}
         />
@@ -89,6 +91,7 @@ export function NewPrdForm({ imagesEnabled, pdfEnabled }: { imagesEnabled: boole
             rows={16}
             maxLength={MAX_PRD_CHARS}
             value={content}
+            readOnly={importing}
             onChange={(e) => {
               setContent(e.target.value);
               setImported(null);
@@ -118,7 +121,8 @@ export function NewPrdForm({ imagesEnabled, pdfEnabled }: { imagesEnabled: boole
             {importing ? "Reading PDF…" : "Upload a PDF instead"}
           </button>
           <span className="text-xs text-zinc-500">
-            The reviewer reads the text only: no images, designs, layout or tables. The PDF itself is not stored.
+            The reviewer reads the text only: no images, designs, layout or tables. The PDF itself is not stored. To also
+            show it mock-ups, attach them below (they use more tokens on every reply).
           </span>
         </div>
         {imported && (

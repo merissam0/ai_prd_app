@@ -8,14 +8,14 @@ export type PreparedText =
   | { ok: true; text: string }
   | { ok: false; reason: "empty" | "too_short" | "too_long"; chars: number };
 
-/** Joins pages, removes control characters and trailing spaces, collapses runs of blank lines. Never truncates. */
+/** Joins pages, normalises line endings, removes control characters and trailing spaces, collapses runs of blank lines. Never truncates. */
 export function prepareImportedText(pages: string[], maxChars: number): PreparedText {
   const text = pages
     .map((p) =>
       p
+        .replace(/\r\n?/g, "\n")
         .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
         .replace(/[ \t]+\n/g, "\n")
-        .replace(/[ \t]+$/g, "")
         .trim(),
     )
     .filter((p) => p.length > 0)
@@ -28,10 +28,18 @@ export function prepareImportedText(pages: string[], maxChars: number): Prepared
   return { ok: true, text };
 }
 
-/** The first non-empty line, trimmed and capped: a starting point for the title, which the user can edit. */
+/**
+ * The first non-empty line, trimmed and capped: a starting point for the title, which the user can edit.
+ * The cap counts UTF-16 units (what the form and the server count) and never splits a surrogate pair.
+ */
 export function suggestTitle(text: string, maxChars: number): string {
-  const first = text.split("\n").find((l) => l.trim().length > 0) ?? "";
-  return Array.from(first.trim()).slice(0, maxChars).join("");
+  const first = (text.split("\n").find((l) => l.trim().length > 0) ?? "").trim();
+  let out = "";
+  for (const ch of first) {
+    if (out.length + ch.length > maxChars) break;
+    out += ch;
+  }
+  return out;
 }
 
 export function importErrorMessage(r: Extract<PreparedText, { ok: false }>, maxChars: number): string {

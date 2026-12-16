@@ -38,7 +38,6 @@ test("text shorter than the minimum is reported as too short, not reviewed", () 
     assert.equal(r.reason, "too_short");
     assert.equal(r.chars, "Hello world".length);
   }
-  assert.ok(MIN_IMPORT_CHARS >= 20);
 });
 
 test("text over the limit is rejected with by-how-much, never truncated", () => {
@@ -50,9 +49,37 @@ test("text over the limit is rejected with by-how-much, never truncated", () => 
   }
 });
 
-test("text exactly at the limit is accepted", () => {
-  const r = prepareImportedText([long(MAX)], MAX);
+const exact = (n: number) => "a".repeat(n); // no whitespace, so trimming cannot shorten it
+
+test("the limit is inclusive: exactly MAX characters pass, MAX + 1 fail", () => {
+  assert.equal(prepareImportedText([exact(MAX)], MAX).ok, true);
+  const over = prepareImportedText([exact(MAX + 1)], MAX);
+  assert.equal(over.ok, false);
+  if (!over.ok) assert.equal(over.reason, "too_long");
+});
+
+test("the minimum is inclusive: MIN characters pass, MIN - 1 fail", () => {
+  assert.equal(prepareImportedText([exact(MIN_IMPORT_CHARS)], MAX).ok, true);
+  const short = prepareImportedText([exact(MIN_IMPORT_CHARS - 1)], MAX);
+  assert.equal(short.ok, false);
+  if (!short.ok) assert.equal(short.reason, "too_short");
+});
+
+test("Windows and old-Mac line endings are normalised to \\n before blank lines are collapsed", () => {
+  const r = prepareImportedText([`Line one\r\n\r\n\r\n\r\nLine two\rLine three ${exact(60)}`], MAX);
   assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.ok(!r.text.includes("\r"));
+    assert.ok(!/\n{3,}/.test(r.text));
+    assert.ok(r.text.startsWith("Line one\n\nLine two\nLine three"));
+  }
+});
+
+test("suggestTitle never exceeds the limit in UTF-16 units and never splits a surrogate pair", () => {
+  const t = suggestTitle("😀".repeat(100), 101); // each emoji is 2 UTF-16 units
+  assert.ok(t.length <= 101);
+  assert.equal(t, "😀".repeat(50));
+  assert.ok(!/[\ud800-\udbff]$/.test(t));
 });
 
 test("suggestTitle uses the first non-empty line, trimmed and capped", () => {

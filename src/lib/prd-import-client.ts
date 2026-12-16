@@ -17,9 +17,9 @@ export async function extractPrdText(file: File): Promise<ImportResult> {
   if (sniffAttachment(bytes) !== PDF_MIME) return { ok: false, error: `“${file.name}” is not a PDF file.` };
 
   try {
-    const { getDocumentProxy, extractText } = await import("unpdf"); // loaded only when someone picks a PDF
-    const pdf = await getDocumentProxy(bytes);
-    const { text, totalPages } = await extractText(pdf, { mergePages: false });
+    const { extractText } = await import("unpdf"); // loaded only when someone picks a PDF
+    // Given bytes, unpdf opens the document and destroys it afterwards (a proxy we opened ourselves would leak).
+    const { text, totalPages } = await extractText(bytes, { mergePages: false });
     const prepared = prepareImportedText(text, MAX_PRD_CHARS);
     if (!prepared.ok) return { ok: false, error: importErrorMessage(prepared, MAX_PRD_CHARS) };
     return { ok: true, text: prepared.text, pages: totalPages };

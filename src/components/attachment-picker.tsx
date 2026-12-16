@@ -57,7 +57,7 @@ export function AttachmentPicker({
   return (
     <div className="space-y-2">
       <p id={`${id}-label`} className="text-sm font-medium">
-        Mock-ups and screenshots <span className="font-normal text-zinc-500">(optional)</span>
+        Mock-ups, screenshots and PDFs <span className="font-normal text-zinc-500">(optional)</span>
       </p>
       {disabled ? (
         <p className="text-sm text-zinc-500">{disabledReason ?? "Attachments are unavailable."}</p>
