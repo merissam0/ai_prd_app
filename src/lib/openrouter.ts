@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { pdfEnginePlugin, type ContentPart } from "@/lib/attachments/parts";
 import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
 /** An OpenRouter HTTP failure. Carries only the status: never headers, the key, or the PRD text. */
@@ -10,7 +9,7 @@ export class OpenRouterError extends Error {
   }
 }
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 const responseSchema = z.object({
   model: z.string().optional(),
@@ -43,7 +42,7 @@ export function configuredModel(): string {
   return model;
 }
 
-export async function chatCompletion(messages: ChatMessage[], options: { pdf?: boolean } = {}): Promise<Completion> {
+export async function chatCompletion(messages: ChatMessage[]): Promise<Completion> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error("Missing OPENROUTER_API_KEY");
   const model = configuredModel();
@@ -58,8 +57,6 @@ export async function chatCompletion(messages: ChatMessage[], options: { pdf?: b
       model,
       messages,
       max_tokens: MAX_REPLY_TOKENS,
-      // Only when a PDF is attached: pin the engine so the paid OCR fallback can never be used silently.
-      ...(options.pdf ? { plugins: pdfEnginePlugin() } : {}),
     }),
     signal: AbortSignal.timeout(90_000),
     cache: "no-store",

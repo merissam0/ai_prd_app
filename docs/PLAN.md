@@ -129,8 +129,6 @@ Still to do:
   - The 50-PRD limit is checked before the insert, so parallel submits can slightly exceed it.
   - No automated tests yet for the context-window logic; add with the Playwright and cross-user tests.
 
-## Attachments (added 2026-12-15, reverses the earlier "paste only" non-goal)
+## Attachments (added 2026-12-15, removed 2026-12-18)
 
-PRDs often contain mock-ups, so a text-only paste was a poor experience. PR A added image attachments (PNG, JPEG, WebP); PR B adds PDF (10 MB, 2 per PRD, native parsing engine pinned, download-only serving). Plan B: `docs/superpowers/plans/2026-12-16-pdf-attachments.md`. Design: `docs/superpowers/specs/2026-12-15-attachments-design.md`. Plan: `docs/superpowers/plans/2026-12-15-image-attachments.md`. Rules and flow are summarised in `AGENTS.md`.
-
-Found by verifying against the live project (not by reading code): the abandoned-upload sweep never removed anything, because storage `exists()` reports a missing object as `data: false` together with a `NoSuchKey` error and the code treated any error as "unsure". Fixed with a unit-tested `isObjectMissing`.
+Image attachments (PR #3) and PDF attachments (PR #4) were built and merged, then removed: the product is text only. A PDF can still be used as the PRD itself, but only its text is extracted, in the browser (PR #5). The removal migration is `supabase/migrations/20261218000000_remove_attachments.sql`. Earlier design docs and review reports stay in `docs/` as history.
