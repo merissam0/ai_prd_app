@@ -18,3 +18,6 @@ None.
 ## Minor
 - Fixed: misplaced comment above `canResend`/`reviewCode` in `schemas.ts`; the `same_password` message now says "different from your current one"; a test title that did not match its assertions.
 - Not changed: the route-level `verifyOtp` flow and the sign-in "unconfirmed" branch have no automated test (they need a live Supabase with confirmation on); `ConfirmLink.type` repeats the input type (harmless); no `aria-describedby` linking error text to the field; no Cache-Control or Referrer-Policy on the confirm page (it redirects straight away after the button).
+
+## Added after the reviews: stale-session loop
+Found while testing: a revoked or deleted session left the browser looping between `/login` and `/` ("Loading…", no Sign out). Reproduced live first (40 navigations in 6 s, stuck), then fixed with `/auth/reset-session` (see `AGENTS.md`); after the fix the same scenario ends on `/login` after 4 navigations with the cookie cleared, and a healthy session visiting the route stays signed in. The route is not unit tested (it needs a live Supabase session); the check above is the evidence.
