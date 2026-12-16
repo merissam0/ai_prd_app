@@ -64,7 +64,7 @@ Status as of 2026-12-15: phases 1 to 4 done, phase 5 next. See "Status and decis
 - Optional picks (proposed): streaming, model display, usage indicator, Vercel deploy, Playwright
 
 ## Non-goals (v1)
-File upload (paste only), teams or sharing, PRD import from Notion, structured scorecards, RAG.
+Teams or sharing, PRD import from Notion, structured scorecards, RAG.
 
 ## Status and decisions made while building
 
@@ -128,3 +128,9 @@ Still to do:
   - If saving a reply fails after the paid call, the reply is lost and the reservation stays used.
   - The 50-PRD limit is checked before the insert, so parallel submits can slightly exceed it.
   - No automated tests yet for the context-window logic; add with the Playwright and cross-user tests.
+
+## Attachments (added 2026-12-15, reverses the earlier "paste only" non-goal)
+
+PRDs often contain mock-ups, so a text-only paste was a poor experience. PR A adds image attachments (PNG, JPEG, WebP); PR B will add PDF. Design: `docs/superpowers/specs/2026-12-15-attachments-design.md`. Plan: `docs/superpowers/plans/2026-12-15-image-attachments.md`. Rules and flow are summarised in `AGENTS.md`.
+
+Found by verifying against the live project (not by reading code): the abandoned-upload sweep never removed anything, because storage `exists()` reports a missing object as `data: false` together with a `NoSuchKey` error and the code treated any error as "unsure". Fixed with a unit-tested `isObjectMissing`.
