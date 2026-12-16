@@ -50,7 +50,7 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 
 ## Text only: no attachments
 
-- The reviewer reads PRD text only. Image and PDF attachments were built (PRs #3 and #4) and then **removed** because the product decision is text only; the history is in git and `docs/reviews/`. Migration `20261218000000_remove_attachments.sql` drops the `attachments` table, its trigger function and the storage policies; the empty `prd-attachments` bucket is deleted by hand in the dashboard.
+- The reviewer reads PRD text only. Image and PDF attachments were built (PRs #3 and #4) and then **removed** because the product decision is text only; the history is in git and `docs/reviews/`. Migration `20261218000000_remove_attachments.sql` drops the `attachments` table, its trigger function and the storage policies; the `prd-attachments` bucket is emptied and deleted by hand in the dashboard (Supabase blocks bucket deletes in SQL).
 - Tests: `npm test` (unit). There are no integration tests at the moment; a cross-user check on `prds`, `prd_versions` and `messages` is still to be written.
 
 ## Cache Components notes

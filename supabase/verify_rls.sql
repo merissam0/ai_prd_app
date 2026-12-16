@@ -42,9 +42,11 @@ select
 select column_name from information_schema.columns
 where table_schema = 'public' and table_name = 'ai_usage' order by ordinal_position;
 
--- 8) After the "remove attachments" migration: expect zero rows (no attachments table, no storage policies, no trigger function).
+-- 8) After the "remove attachments" migration: expect zero rows (no attachments table, no storage policies, no trigger function, bucket deleted).
 select 'table' as what, tablename as name from pg_tables where schemaname = 'public' and tablename = 'attachments'
 union all
 select 'storage policy', policyname from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'attachments_objects_%'
 union all
-select 'function', proname from pg_proc where proname = 'enforce_attachment_limits';
+select 'function', proname from pg_proc where proname = 'enforce_attachment_limits'
+union all
+select 'bucket', id from storage.buckets where id = 'prd-attachments'; -- a row here means the bucket is still to be deleted by hand

@@ -1,3 +1,5 @@
+> **Superseded (2026-12-16):** image and PDF attachments were removed (PR #6); the reviewer is text only. Kept as history: do not implement from this document.
+
 # Attachments for ai_prd_app: images first, then PDF
 
 Status: draft for approval (2026-12-15), revised after the fresh-reader check. Attachments belong to the whole PRD (user's decision). Project context: `docs/PLAN.md`, `AGENTS.md`.

@@ -129,6 +129,6 @@ Still to do:
   - The 50-PRD limit is checked before the insert, so parallel submits can slightly exceed it.
   - No automated tests yet for the context-window logic; add with the Playwright and cross-user tests.
 
-## Attachments (added 2026-12-15, removed 2026-12-18)
+## Attachments (added 2026-12-15, removed 2026-12-16)
 
 Image attachments (PR #3) and PDF attachments (PR #4) were built and merged, then removed: the product is text only. A PDF can still be used as the PRD itself, but only its text is extracted, in the browser (PR #5). The removal migration is `supabase/migrations/20261218000000_remove_attachments.sql`. Earlier design docs and review reports stay in `docs/` as history.

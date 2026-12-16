@@ -35,7 +35,7 @@ export async function createPrdAction(_prev: FormState, formData: FormData): Pro
     await replyInThread(prdId);
   } catch (err) {
     if (err instanceof ChatError) {
-      // The thread page explains "limit" and "unavailable". A brand-new PRD cannot already have a review,
+      // The thread page explains "limit", "credits" and "unavailable". A brand-new PRD cannot already have a review,
       // so "exists" cannot happen here, and "notfound" would be a race: both read as "try again".
       failure = err.code === "limit" || err.code === "credits" ? err.code : "unavailable";
     } else {
