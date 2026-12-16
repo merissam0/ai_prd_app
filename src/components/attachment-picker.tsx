@@ -20,18 +20,19 @@ export function AttachmentPicker({
   onChange,
   disabled,
   disabledReason,
-  alreadyAttached = { count: 0, bytes: 0 },
+  alreadyAttached = { images: 0, pdfs: 0, bytes: 0 },
 }: {
   files: File[];
   onChange: (files: File[]) => void;
   disabled?: boolean;
   disabledReason?: string;
-  alreadyAttached?: { count: number; bytes: number };
+  alreadyAttached?: { images: number; pdfs: number; bytes: number };
 }) {
   const id = useId();
   const problem = files.length
     ? validateUploadRequest(files.map(toMeta), {
-        prdImageCount: alreadyAttached.count,
+        prdImageCount: alreadyAttached.images,
+        prdPdfCount: alreadyAttached.pdfs,
         prdBytes: alreadyAttached.bytes,
         userCount: 0,
       })

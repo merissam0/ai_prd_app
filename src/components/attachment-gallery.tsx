@@ -95,7 +95,7 @@ export function AttachmentGallery({
         onChange={setChosen}
         disabled={!imagesEnabled}
         disabledReason="The configured AI model cannot read images, so attachments are switched off."
-        alreadyAttached={{ count: items.length, bytes: items.reduce((s, a) => s + a.sizeBytes, 0) }}
+        alreadyAttached={{ images: items.length, pdfs: 0, bytes: items.reduce((s, a) => s + a.sizeBytes, 0) }}
       />
       {chosen.length > 0 && (
         <button
