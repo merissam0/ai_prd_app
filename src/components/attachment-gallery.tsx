@@ -8,7 +8,7 @@ import { toMeta, uploadAll } from "@/lib/attachments/upload-client";
 
 type Item = { id: string; name: string; sizeBytes: number; kind: "image" | "pdf" };
 
-/** The PRD's attached images, with remove and add. Images load through /api/attachments/{id}, which checks ownership. */
+/** The PRD's attachments (images and PDFs), with remove and add. Files load through /api/attachments/{id}, which checks ownership. */
 export function AttachmentGallery({
   prdId,
   items,
@@ -105,8 +105,9 @@ export function AttachmentGallery({
       <AttachmentPicker
         files={chosen}
         onChange={setChosen}
-        disabled={!imagesEnabled}
-        disabledReason="The configured AI model cannot read images, so attachments are switched off."
+        disabled={!imagesEnabled && !pdfEnabled}
+        disabledReason="The configured AI model cannot read images or PDFs, so attachments are switched off."
+        imagesEnabled={imagesEnabled}
         pdfEnabled={pdfEnabled}
         alreadyAttached={{
           images: items.filter((a) => a.kind === "image").length,

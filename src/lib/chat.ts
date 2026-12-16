@@ -106,7 +106,7 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   } catch (err) {
     console.error("[chat] LLM call failed:", err instanceof Error ? err.message : "unknown error");
     if (err instanceof OpenRouterError) {
-      const failure = classifyOpenRouterStatus(err.status, attachments.length > 0);
+      const failure = classifyOpenRouterStatus(err.status, hasPdf(attachments));
       if (failure === "credits") throw new ChatError(CREDITS_MESSAGE, "credits", { cause: err });
       if (failure === "attachment") throw new ChatError(REJECTED_ATTACHMENT_MESSAGE, "attachment", { cause: err });
     }

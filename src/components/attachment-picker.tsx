@@ -23,6 +23,7 @@ export function AttachmentPicker({
   onChange,
   disabled,
   disabledReason,
+  imagesEnabled = true,
   pdfEnabled = true,
   alreadyAttached = { images: 0, pdfs: 0, bytes: 0 },
 }: {
@@ -30,6 +31,8 @@ export function AttachmentPicker({
   onChange: (files: File[]) => void;
   disabled?: boolean;
   disabledReason?: string;
+  /** False when the configured model cannot read images: PDFs still work, images are refused with a message. */
+  imagesEnabled?: boolean;
   /** False when the configured model cannot read PDFs: images still work, PDFs are refused with a message. */
   pdfEnabled?: boolean;
   alreadyAttached?: { images: number; pdfs: number; bytes: number };
@@ -39,7 +42,9 @@ export function AttachmentPicker({
   const pdfProblem =
     !pdfEnabled && files.some((f) => f.type === PDF_MIME)
       ? { ok: false as const, error: "The configured AI model cannot read PDFs. Remove the PDF or attach images instead." }
-      : null;
+      : !imagesEnabled && files.some((f) => f.type !== PDF_MIME)
+        ? { ok: false as const, error: "The configured AI model cannot read images. Remove them or attach a PDF instead." }
+        : null;
   const problem = pdfProblem ?? (files.length
     ? validateUploadRequest(files.map(toMeta), {
         prdImageCount: alreadyAttached.images,
@@ -65,7 +70,7 @@ export function AttachmentPicker({
             type="file"
             multiple
             hidden
-            accept={[...IMAGE_MIMES, PDF_MIME].join(",")}
+            accept={[...(imagesEnabled ? IMAGE_MIMES : []), ...(pdfEnabled ? [PDF_MIME] : [])].join(",")}
             aria-labelledby={`${id}-label`}
             onChange={(e) => {
               onChange([...files, ...Array.from(e.target.files ?? [])].slice(0, MAX_IMAGES_PER_PRD + MAX_PDFS_PER_PRD + 1));
@@ -83,7 +88,7 @@ export function AttachmentPicker({
           <p id={`${id}-hint`} className="text-xs text-zinc-500">
             Images (PNG, JPEG, WebP): up to {MAX_IMAGE_BYTES / 1024 / 1024} MB each, {MAX_IMAGES_PER_PRD} per PRD. PDFs: up
             to {MAX_PDF_BYTES / 1024 / 1024} MB each, {MAX_PDFS_PER_PRD} per PRD. Everything attached is sent to the AI
-            reviewer with every reply, so it uses your tokens each time. A PDF costs roughly 1,500 tokens per page.
+            reviewer with every reply, so it uses your tokens each time. PDFs use more than images, and longer PDFs use more.
           </p>
         </>
       )}

@@ -69,9 +69,10 @@ export function NewPrdForm({ imagesEnabled, pdfEnabled }: { imagesEnabled: boole
       <AttachmentPicker
         files={files}
         onChange={setFiles}
-        disabled={!imagesEnabled}
+        disabled={!imagesEnabled && !pdfEnabled}
+        disabledReason="The configured AI model cannot read images or PDFs, so attachments are switched off."
+        imagesEnabled={imagesEnabled}
         pdfEnabled={pdfEnabled}
-        disabledReason="The configured AI model cannot read images, so attachments are switched off."
       />
       {state.error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">

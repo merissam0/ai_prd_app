@@ -55,7 +55,7 @@ export const fileMetaSchema = z.object({
   type: z.string().max(100),
   size: z.number().int().min(0).max(1_000_000_000),
 });
-export const fileListSchema = z.array(fileMetaSchema).max(MAX_IMAGES_PER_PRD + MAX_PDFS_PER_PRD + 1) // +1 so the rules, not zod, explain going over;
+export const fileListSchema = z.array(fileMetaSchema).max(MAX_IMAGES_PER_PRD + MAX_PDFS_PER_PRD + 1); // +1 so the rules, not zod, explain going over
 
 export type UploadSlotState = { attachmentId: string; name: string; signedUrl: string };
 

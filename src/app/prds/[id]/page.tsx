@@ -14,7 +14,7 @@ const REVIEW_NOTICES: Record<string, string> = {
   limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
   unavailable: "Your PRD was saved, but the AI reviewer was unavailable. Run the opening review again below.",
   credits: "Your PRD was saved, but the AI service is out of credits. Add credits to the OpenRouter account, then run the opening review below.",
-  files: "Your PRD was saved, but some files could not be uploaded or were not valid images. Add them again below, then run the opening review.",
+  files: "Your PRD was saved, but some files could not be uploaded or were not valid images or PDFs. Add them again below, then run the opening review.",
 };
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
