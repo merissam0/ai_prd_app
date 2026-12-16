@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, signUp } from "@/app/auth-actions";
+import { PasswordField } from "@/components/password-field";
 import { SubmitButton } from "@/components/submit-button";
 import type { FormState } from "@/lib/schemas";
 
@@ -33,17 +34,18 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
             className={input}
           />
         </label>
-        <label className="block text-sm font-medium">
-          Password
-          <input
-            name="password"
-            type="password"
-            autoComplete={isSignIn ? "current-password" : "new-password"}
-            minLength={isSignIn ? undefined : 8}
-            required
-            className={input}
-          />
-        </label>
+        <PasswordField
+          label="Password"
+          autoComplete={isSignIn ? "current-password" : "new-password"}
+          minLength={isSignIn ? undefined : 8}
+        />
+        {isSignIn && (
+          <p className="-mt-2 text-sm">
+            <Link href="/forgot-password" className="text-zinc-500 underline">
+              Forgot password?
+            </Link>
+          </p>
+        )}
         {state.error && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {state.error}

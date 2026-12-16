@@ -43,6 +43,14 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 - Auth errors are logged server-side by error code; users see generic messages.
 - Never put secrets in `NEXT_PUBLIC_*` variables or commit `.env.local` (`.env.example` lists the variable names).
 
+## Password reset and password field
+
+- Flow: `/forgot-password` (action `requestPasswordReset`) calls `resetPasswordForEmail`; the email link is `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery` (set in Supabase > Authentication > Email Templates > Reset Password); `src/app/auth/confirm/route.ts` verifies the one-time token (`verifyOtp`, recovery only, fixed destination `/reset-password`, so no open redirect) which creates a recovery session; `/reset-password` (action `updatePassword`) checks `getUser()`, sets the password, signs out other sessions, and redirects home.
+- The forgot-password answer never says whether an email has an account, and email failures are logged by code only.
+- Because the link is built from the **Site URL** (Supabase > Authentication > URL Configuration), that must be the real address of the app: `http://localhost:3200` for development, the Vercel URL once deployed. Supabase's built-in email sender is limited (2 emails an hour per its docs); use a custom SMTP provider for real users.
+- Which pages are open to whom lives in `src/lib/route-access.ts` (unit tested). `/auth/confirm` is never redirected; `/reset-password` needs a session.
+- `src/components/password-field.tsx` is the password input with the show/hide eye (hidden by default), used on sign-in, sign-up and reset.
+
 ## Uploading a PDF as the PRD
 
 - On New PRD the user can paste text or choose a PDF. The PDF's text is extracted **in the browser** (`unpdf`, loaded only when a PDF is chosen; `src/lib/prd-import-client.ts`) and put in the PRD box for the user to check and edit. The server only ever receives ordinary PRD text, validated by the same zod schema, so there is no new trust boundary. The PDF itself is not uploaded or stored by this flow, and the reviewer reads text only (no images, designs, layout or tables); the UI says so.

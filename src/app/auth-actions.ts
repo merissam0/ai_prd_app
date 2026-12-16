@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { forgotPasswordSchema, newPasswordSchema } from "@/lib/auth-schemas";
 import { credentialsSchema, signInSchema, type FormState } from "@/lib/schemas";
 
 function parseCredentials(formData: FormData) {
@@ -54,4 +55,51 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
+}
+
+/**
+ * Sends the reset email. The answer never says whether the address has an account, so this form cannot be
+ * used to find out who is registered. The email's link (see the "Reset Password" template in Supabase) points
+ * at /auth/confirm.
+ */
+export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
+  const email = String(formData.get("email") ?? "");
+  const parsed = forgotPasswordSchema.safeParse({ email });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values: { email } };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email);
+  if (error) {
+    // Logged by code only. A failure (for example the email rate limit) must not look different to the visitor
+    // from a success, or it would reveal which addresses exist.
+    console.error("[auth] resetPasswordForEmail failed:", error.code ?? error.status);
+  }
+  return {
+    notice: "If that email has an account, we've sent a link to reset the password. It can take a few minutes to arrive.",
+    values: { email: parsed.data.email },
+  };
+}
+
+/** Sets the new password for the recovery session that /auth/confirm created. */
+export async function updatePassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = newPasswordSchema.safeParse({ password: formData.get("password") });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser(); // checks with the server, like requireUser()
+  if (!data.user) {
+    return { error: "This reset link has expired or was already used. Request a new one." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    console.error("[auth] updateUser (password) failed:", error.code ?? error.status);
+    if (error.code === "same_password") return { error: "Choose a password you have not used before." };
+    if (error.code === "weak_password") return { error: "That password is too easy to guess. Try a longer one." };
+    return { error: "Could not change your password. Request a new reset link and try again." };
+  }
+  // Anyone else signed in with the old password (another browser, a stolen session) is signed out.
+  const { error: others } = await supabase.auth.signOut({ scope: "others" });
+  if (others) console.error("[auth] sign-out of other sessions failed:", others.code ?? others.status);
+  redirect("/");
 }
