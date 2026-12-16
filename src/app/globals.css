@@ -1,26 +1,81 @@
 @import "tailwindcss";
 
+/* Tailwind's dark: variant follows the data-theme attribute (set by the toggle / THEME_SCRIPT), not the OS directly. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Colour tokens for the "Modern SaaS" look. Light is the default; <html data-theme="dark"> switches to dark
+ * (set before paint by THEME_SCRIPT in src/lib/theme.ts, and by the toggle in the header). Components use the semantic names (bg-surface, text-muted,
+ * border-line, bg-accent-soft ...), so light and dark only differ here. tests/unit/theme-contrast.test.ts reads
+ * this file and fails if a text/background pair drops below 4.5:1 contrast. Keep every value a 6-digit hex.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6f7fd;
+  --surface: #ffffff;
+  --line: #e3e6f3;
+  --foreground: #181a2b;
+  --muted: #5b6085;
+  --accent: #4f46e5;
+  --accent-end: #7c3aed;
+  --on-accent: #ffffff;
+  --accent-soft: #eef0ff;
+  --accent-text: #4338ca;
+  --danger-text: #b91c1c;
+  --danger-soft: #fee2e2;
+  --warning-text: #92400e;
+  --warning-soft: #fef3c7;
+  --success-text: #166534;
+  --success-soft: #dcfce7;
 }
+
+:root[data-theme="dark"] {
+    --background: #0e0f1a;
+    --surface: #15172a;
+    --line: #2a2d4a;
+    --foreground: #e8e9f5;
+    --muted: #a3a8cc;
+    --accent: #6659ec;
+    --accent-end: #7c3aed;
+    --on-accent: #ffffff;
+    --accent-soft: #1f2252;
+    --accent-text: #c7cbf5;
+    --danger-text: #fca5a5;
+    --danger-soft: #3b1620;
+    --warning-text: #fcd34d;
+    --warning-soft: #3a2a0a;
+    --success-text: #86efac;
+    --success-soft: #0f2e1b;
+  }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-end: var(--accent-end);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-danger-text: var(--danger-text);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-success-text: var(--success-text);
+  --color-success-soft: var(--success-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* A visible focus ring for keyboard users, in the accent colour. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

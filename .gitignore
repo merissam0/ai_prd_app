@@ -43,3 +43,6 @@ next-env.d.ts
 
 # playwright browser tool output
 .playwright-mcp/
+
+# visual companion mockups (local scratch)
+.superpowers/

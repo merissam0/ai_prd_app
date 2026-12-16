@@ -1,23 +1,33 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { Landing } from "@/components/landing";
 import { listPrds } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
+import { createClient } from "@/lib/supabase/server";
+import { ui } from "@/lib/ui";
 
 export default function Home() {
+  // Reads the session, so it sits behind Suspense: visitors see the pitch, signed-in users their PRDs.
+  return (
+    <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl bg-accent-soft" aria-hidden="true" />}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+async function HomeContent() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return <Landing />;
   return (
     <>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold tracking-tight">Your PRDs</h1>
-        <Link
-          href="/prds/new"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
+        <h1 className="text-2xl font-bold tracking-tight">Your PRDs</h1>
+        <Link href="/prds/new" className={ui.btn}>
           New PRD
         </Link>
       </div>
-      <Suspense fallback={<p className="mt-6 text-sm text-zinc-500">Loading…</p>}>
-        <PrdList />
-      </Suspense>
+      <PrdList />
     </>
   );
 }
@@ -26,22 +36,27 @@ async function PrdList() {
   const prds = await listPrds();
   if (prds.length === 0) {
     return (
-      <p className="mt-6 text-sm text-zinc-500">
-        No PRDs yet. Paste one to get a first-pass review and start the conversation.
-      </p>
+      <div className={`${ui.card} mt-6 p-8 text-center`}>
+        <p className="font-semibold">No PRDs yet</p>
+        <p className="mt-1 text-sm text-muted">Paste one to get a first-pass review and start the conversation.</p>
+        <Link href="/prds/new" className={`${ui.btn} mt-4`}>
+          Add your first PRD
+        </Link>
+      </div>
     );
   }
   return (
-    <ul className="mt-6 divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+    <ul className="mt-6 space-y-3">
       {prds.map((prd) => (
         <li key={prd.id}>
           <Link
             href={`/prds/${prd.id}`}
-            className="flex items-center justify-between px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900"
+            className={`${ui.card} flex items-center justify-between gap-3 px-4 py-3 hover:border-accent`}
           >
-            <span className="font-medium">{prd.title}</span>
-            <span className="text-xs text-zinc-500">
-              {PERSONA_LABELS[prd.persona]} · {new Date(prd.created_at).toISOString().slice(0, 10)}
+            <span className="font-semibold">{prd.title}</span>
+            <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
+              <span className={ui.pill}>{PERSONA_LABELS[prd.persona]}</span>
+              {new Date(prd.created_at).toISOString().slice(0, 10)}
             </span>
           </Link>
         </li>

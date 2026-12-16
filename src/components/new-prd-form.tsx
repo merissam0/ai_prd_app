@@ -7,9 +7,9 @@ import { MAX_PRD_CHARS, MAX_TITLE_CHARS } from "@/lib/limits";
 import { extractPrdText } from "@/lib/prd-import-client";
 import { suggestTitle } from "@/lib/prd-import";
 import { PERSONAS, PERSONA_LABELS, type FormState } from "@/lib/schemas";
+import { ui } from "@/lib/ui";
 
-const field =
-  "mt-1 w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+const field = `mt-1 ${ui.input}`;
 
 export function NewPrdForm() {
   const [title, setTitle] = useState("");
@@ -95,34 +95,34 @@ export function NewPrdForm() {
             type="button"
             disabled={importing}
             onClick={() => pdfInput.current?.click()}
-            className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900"
+            className={ui.btn2}
           >
             {importing ? "Reading PDF…" : "Upload a PDF instead"}
           </button>
-          <span className="text-xs text-zinc-500">
+          <span className="text-xs text-muted">
             The reviewer reads the text only: no images, designs, layout or tables. The PDF itself is not stored.
           </span>
         </div>
         {imported && (
-          <p role="status" className="mt-2 text-sm text-zinc-700 dark:text-zinc-300">
+          <p role="status" className="mt-2 text-sm text-foreground">
             Text extracted from “{imported.name}” ({imported.pages} {imported.pages === 1 ? "page" : "pages"}). Check it above and fix
             anything that came out wrong. Images, designs, layout and tables are not included.
           </p>
         )}
         {importError && (
-          <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="mt-2 text-sm text-danger-text">
             {importError}
           </p>
         )}
       </div>
       {state.error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger-text">
           {state.error}
         </p>
       )}
       <div className="flex items-center gap-3">
         <SubmitButton pendingText="Reviewing… this can take up to a minute">Get review</SubmitButton>
-        <span className="text-xs text-zinc-500">Max {MAX_PRD_CHARS.toLocaleString()} characters.</span>
+        <span className="text-xs text-muted">Max {MAX_PRD_CHARS.toLocaleString()} characters.</span>
       </div>
     </form>
   );

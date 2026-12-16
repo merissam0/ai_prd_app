@@ -1,9 +1,9 @@
 "use client";
 
 import { useId, useState } from "react";
+import { ui } from "@/lib/ui";
 
-const input =
-  "w-full rounded-md border border-zinc-300 bg-transparent py-2 pl-3 pr-10 text-sm dark:border-zinc-700";
+const input = `${ui.input} pr-10`;
 
 /** A password input with a button that shows or hides what was typed. Hidden by default. */
 export function PasswordField({
@@ -40,7 +40,7 @@ export function PasswordField({
           onClick={() => setVisible((v) => !v)}
           aria-label="Show password"
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-xl text-muted hover:text-foreground"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"

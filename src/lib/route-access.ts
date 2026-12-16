@@ -12,6 +12,7 @@ const SHOWS_LINK_ERROR = ["/login", "/forgot-password"];
 
 export function routeAccess(path: string, signedIn: boolean, search = ""): RouteAccess {
   if (ALWAYS_OPEN.includes(path)) return "allow";
+  if (path === "/") return "allow"; // the landing page for visitors, the PRD list for signed-in users
   if (SIGNED_OUT_ONLY.includes(path)) {
     if (signedIn && SHOWS_LINK_ERROR.includes(path) && new URLSearchParams(search).get("link") === "invalid") return "allow";
     return signedIn ? "home" : "allow";

@@ -4,7 +4,7 @@ import { routeAccess } from "../../src/lib/route-access.ts";
 
 test("signed-out visitors may open sign-in, sign-up and forgot-password; everything else sends them to /login", () => {
   for (const p of ["/login", "/signup", "/forgot-password"]) assert.equal(routeAccess(p, false), "allow", p);
-  for (const p of ["/", "/prds/new", "/prds/abc", "/reset-password"]) assert.equal(routeAccess(p, false), "login", p);
+  for (const p of ["/prds/new", "/prds/abc", "/reset-password"]) assert.equal(routeAccess(p, false), "login", p);
 });
 
 test("signed-in users are sent home from sign-in, sign-up and forgot-password, and may use the rest", () => {
@@ -32,4 +32,9 @@ test("an expired-link message must stay reachable for a signed-in visitor (the p
   }
   assert.equal(routeAccess("/signup", true, "?link=invalid"), "home"); // only the pages that show the message
   assert.equal(routeAccess("/prds/new", false, "?link=invalid"), "login");
+});
+
+test("the landing page at / is open to everyone (it shows a pitch when signed out and the PRD list when signed in)", () => {
+  assert.equal(routeAccess("/", false), "allow");
+  assert.equal(routeAccess("/", true), "allow");
 });
