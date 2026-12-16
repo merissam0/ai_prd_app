@@ -12,7 +12,8 @@ export const requireUser = cache(async () => {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) {
-    redirect("/login");
+    // Not straight to /login: a dead session cookie would bounce back here forever. This clears it first.
+    redirect("/auth/reset-session");
   }
   return { supabase, user: data.user };
 });

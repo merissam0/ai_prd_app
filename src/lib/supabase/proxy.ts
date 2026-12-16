@@ -1,8 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { routeAccess } from "@/lib/route-access";
 import { supabaseConfig } from "./config";
-
-const PUBLIC_PATHS = ["/login", "/signup"];
 
 /**
  * Refreshes the Supabase session cookie and redirects signed-out visitors to /login.
@@ -31,15 +30,10 @@ export async function updateSession(request: NextRequest) {
   // getClaims() validates the JWT signature and refreshes it when needed.
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
-  const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.includes(path);
+  const access = routeAccess(request.nextUrl.pathname, signedIn, request.nextUrl.search);
 
-  if (!signedIn && !isPublic) {
-    return redirectWithCookies(request, response, "/login");
-  }
-  if (signedIn && isPublic) {
-    return redirectWithCookies(request, response, "/");
-  }
+  if (access === "login") return redirectWithCookies(request, response, "/login");
+  if (access === "home") return redirectWithCookies(request, response, "/");
   return response;
 }
 

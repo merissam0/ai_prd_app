@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passwordRule } from "@/lib/auth-schemas";
 import { MAX_MESSAGE_CHARS, MAX_PRD_CHARS, MAX_TITLE_CHARS } from "@/lib/limits";
 
 // "custom" arrives in a later slice (it needs user_settings).
@@ -13,10 +14,7 @@ export const PERSONA_LABELS: Record<Persona, string> = {
 
 export const credentialsSchema = z.object({
   email: z.email("Enter a valid email address.").max(254),
-  password: z
-    .string()
-    .min(8, "Password must be at least 8 characters.")
-    .max(72, "Password must be at most 72 characters."),
+  password: passwordRule,
 });
 
 /** Sign-in checks presence only. Length rules apply when choosing a password, not when using one. */
@@ -54,6 +52,8 @@ export type FormState = {
   notice?: string;
   /** Echoed back so a failed submit doesn't wipe what the user typed. */
   values?: Record<string, string>;
+  /** Set when the visitor can ask for the confirmation email again. */
+  canResend?: boolean;
   /** Why a review could not run, so the browser can show the right notice after a redirect. */
   reviewCode?: "limit" | "credits" | "unavailable";
 };
