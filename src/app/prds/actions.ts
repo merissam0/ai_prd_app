@@ -64,7 +64,7 @@ export async function createPrdAction(_prev: FormState, formData: FormData): Pro
     if (err instanceof ChatError) {
       // The thread page explains "limit" and "unavailable". A brand-new PRD cannot already have a review,
       // so "exists" cannot happen here, and "notfound" would be a race: both read as "try again".
-      failure = err.code === "limit" ? "limit" : "unavailable";
+      failure = err.code === "limit" || err.code === "credits" ? err.code : "unavailable";
     } else {
       console.error("[prd] opening review failed:", err);
       failure = "unavailable";
@@ -81,7 +81,10 @@ export async function requestOpeningReviewAction(prdId: string): Promise<FormSta
   } catch (err) {
     // Double-click or second tab: the review is already there. Just show it.
     if (err instanceof ChatError && err.code === "exists") redirect(`/prds/${prdId}`);
-    if (err instanceof ChatError) return { error: err.userMessage };
+    if (err instanceof ChatError) {
+      const reviewCode = err.code === "limit" || err.code === "credits" ? err.code : "unavailable";
+      return { error: err.userMessage, reviewCode };
+    }
     console.error("[prd] opening review failed:", err);
     return { error: "Something went wrong. Please try again." };
   }

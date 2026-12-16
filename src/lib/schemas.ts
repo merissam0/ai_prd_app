@@ -68,4 +68,6 @@ export type FormState = {
   /** Set when a new PRD was created with files: the browser uploads them, then asks for the review. */
   prdId?: string;
   uploads?: UploadSlotState[];
+  /** Why a review could not run, so the browser can show the right notice after a redirect. */
+  reviewCode?: "limit" | "credits" | "unavailable";
 };

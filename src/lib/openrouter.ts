@@ -3,6 +3,13 @@ import { z } from "zod";
 import type { ContentPart } from "@/lib/attachments/parts";
 import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
+/** An OpenRouter HTTP failure. Carries only the status: never headers, the key, or the PRD text. */
+export class OpenRouterError extends Error {
+  constructor(readonly status: number) {
+    super(`OpenRouter request failed with status ${status}`);
+  }
+}
+
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
 const responseSchema = z.object({
@@ -54,7 +61,7 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<Completio
 
   if (!res.ok) {
     // Log status only. Never log headers, the key, or the PRD text.
-    throw new Error(`OpenRouter request failed with status ${res.status}`);
+    throw new OpenRouterError(res.status);
   }
 
   const parsed = responseSchema.parse(await res.json());

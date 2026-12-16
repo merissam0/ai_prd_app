@@ -3,13 +3,14 @@ import { attachmentParts, withAttachmentsInFirstUserTurn } from "@/lib/attachmen
 import { modelAcceptsImages } from "@/lib/attachments/model";
 import { checkReplyAttachments } from "@/lib/attachments/rules";
 import { AttachmentUnavailableError, listAttachments, readAttachmentBytes } from "@/lib/attachments/store";
-import { chatCompletion, configuredModel, type ChatMessage } from "@/lib/openrouter";
+import { chatCompletion, configuredModel, OpenRouterError, type ChatMessage } from "@/lib/openrouter";
+import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
 import { DAILY_REPLY_CAP } from "@/lib/limits";
 import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
 
 /** `code` lets callers show the right message even after a redirect. */
-export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists" | "attachment";
+export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists" | "attachment" | "credits";
 
 export class ChatError extends Error {
   constructor(
@@ -98,6 +99,9 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
     reply = await chatCompletion(messages);
   } catch (err) {
     console.error("[chat] LLM call failed:", err instanceof Error ? err.message : "unknown error");
+    if (err instanceof OpenRouterError && classifyOpenRouterStatus(err.status) === "credits") {
+      throw new ChatError(CREDITS_MESSAGE, "credits", { cause: err });
+    }
     throw new ChatError("The AI reviewer is unavailable right now. Please try again.", "unavailable", {
       cause: err,
     });
