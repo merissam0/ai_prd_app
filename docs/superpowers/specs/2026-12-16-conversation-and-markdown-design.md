@@ -8,7 +8,7 @@
 **Approaches:** (a) render Markdown safely and tighten the prompt (chosen: simple, works for follow-ups and for past replies already stored as Markdown); (b) ask the model for JSON and build gap cards (slicker but brittle: parse failures, harder follow-ups); (c) both, later if wanted.
 
 **Design**
-- `react-markdown` + `remark-gfm` (pinned) render assistant replies only. No raw HTML (`skipHtml`), **images removed** (a prompt-injected PRD could otherwise make a reply load an image URL that leaks text), link protocols sanitised by react-markdown's default URL transform, links open in a new tab with `noopener noreferrer nofollow`. The safety settings live in `src/lib/markdown-config.ts` and are unit tested by rendering real Markdown.
+- `react-markdown` + `remark-gfm` (pinned) render assistant replies only. No raw HTML (`skipHtml`), **images removed** (a prompt-injected PRD could otherwise make a reply load an image URL that leaks text), links shown as plain text (review: a clickable link from an injected PRD is a phishing path). The safety settings live in `src/lib/markdown-config.ts` and are unit tested by rendering real Markdown.
 - Prompt: collaborative tone; opening review shape = "Biggest gaps" as numbered headings with a severity tag, the quoted PRD text as a blockquote, "Why it matters" and "Suggested fix"; then "Questions to answer before sharing"; one line on what is solid; ends by inviting the PM to pick a gap to dig into. The PRD stays untrusted data inside `<prd>` tags.
 - Starter prompts under the message box (fill the box; the user still presses Send).
 - Wording changes: message placeholder, New PRD subtitle, page description, `docs/PLAN.md`.

@@ -12,8 +12,11 @@ const STARTERS = ["Which gap should I fix first?", "Rewrite the weakest section 
 export function MessageForm({ prdId, showStarters = false }: { prdId: string; showStarters?: boolean }) {
   const [text, setText] = useState("");
   const [state, action] = useActionState<FormState, FormData>(async (prev, formData) => {
+    const sent = String(formData.get("content") ?? "");
     const result = await sendMessageAction(prev, formData);
-    if (!result.error) setText(""); // sent: clear the box. After an error the text stays so nothing is lost.
+    // Sent: clear the box, unless the user already started typing something new while the reply was coming.
+    // After an error the text stays so nothing is lost.
+    if (!result.error) setText((current) => (current === sent ? "" : current));
     return result;
   }, {});
 
@@ -21,13 +24,15 @@ export function MessageForm({ prdId, showStarters = false }: { prdId: string; sh
     <form action={action} className="space-y-2">
       <input type="hidden" name="prdId" value={prdId} />
       {showStarters && (
-        <div className="flex flex-wrap gap-2" aria-label="Conversation starters">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Conversation starters">
           {STARTERS.map((s) => (
             <button
               key={s}
               type="button"
               onClick={() => setText(s)}
-              className="rounded-full border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              // Never overwrite what the user has typed: the chips wait until the box is empty again.
+              disabled={text.trim().length > 0}
+              className="rounded-full border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
             >
               {s}
             </button>
@@ -36,6 +41,7 @@ export function MessageForm({ prdId, showStarters = false }: { prdId: string; sh
       )}
       <textarea
         name="content"
+        aria-label="Your message"
         required
         rows={3}
         maxLength={MAX_MESSAGE_CHARS}

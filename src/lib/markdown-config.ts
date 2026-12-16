@@ -5,9 +5,11 @@ export const markdownOptions = {
   /** Raw HTML typed or injected into a reply is dropped, never rendered. */
   skipHtml: true,
   /**
-   * No images at all: an image URL in a reply (for example from a PRD that tells the model to add one) would make
-   * the browser request it, sending whatever the model put in the URL to a stranger.
+   * No images: an image URL in a reply (for example from a PRD that tells the model to add one) would make the
+   * browser request it, sending whatever the model put in the URL to a stranger.
+   * No links either: a reply never needs one, and a clickable link written by a prompt-injected PRD is a phishing
+   * path. The words of a link stay (`unwrapDisallowed`); only the anchor goes.
    */
-  disallowedElements: ["img"],
-  // react-markdown's default URL transform removes javascript:, data: and other unsafe protocols from links.
+  disallowedElements: ["img", "a"],
+  unwrapDisallowed: true,
 } as const;

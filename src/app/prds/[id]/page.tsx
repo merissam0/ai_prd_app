@@ -114,7 +114,7 @@ async function Thread({
         )}
       </div>
 
-      {messages.length > 0 && <MessageForm prdId={prd.id} showStarters={messages.length === 1} />}
+      {messages.length > 0 && <MessageForm prdId={prd.id} showStarters={messages.length === 1 && messages[0].role === "assistant"} />}
     </div>
   );
 }
