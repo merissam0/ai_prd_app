@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import {
   extensionFor,
   isObjectMissing,
+  isNotFoundError,
+  attachmentBytesOk,
+  checkReplyAttachments,
+  orphanPaths,
   sanitizeDisplayName,
   sniffImage,
   validateUploadRequest,
@@ -139,4 +143,35 @@ test("isObjectMissing: a present object is not missing", () => {
 test("isObjectMissing: a network or server failure is unsure, so the row is kept", () => {
   assert.equal(isObjectMissing({ data: null, error: { message: "fetch failed" } }), false);
   assert.equal(isObjectMissing({ data: false, error: { statusCode: "500" } }), false);
+});
+
+test("isNotFoundError: only a clear not-found counts, never a network or server failure", () => {
+  assert.equal(isNotFoundError({ code: "NoSuchKey", statusCode: "404" }), true);
+  assert.equal(isNotFoundError({ statusCode: "404" }), true);
+  assert.equal(isNotFoundError({ message: "Object not found" }), true);
+  assert.equal(isNotFoundError({ message: "fetch failed" }), false);
+  assert.equal(isNotFoundError({ statusCode: "503" }), false);
+  assert.equal(isNotFoundError(null), false);
+});
+
+test("attachmentBytesOk: the stored object must match the row's declared size and the image cap", () => {
+  assert.equal(attachmentBytesOk(178, 178), true);
+  assert.equal(attachmentBytesOk(10 * MB, 12), false); // row says 12 bytes, object is 10 MB
+  assert.equal(attachmentBytesOk(12, 178), false);
+  assert.equal(attachmentBytesOk(5 * MB + 1, 5 * MB + 1), false);
+  assert.equal(attachmentBytesOk(5 * MB, 5 * MB), true);
+});
+
+test("checkReplyAttachments: refuses a PRD with too many files or too many bytes before anything is downloaded", () => {
+  const files = (n: number, size: number) => Array.from({ length: n }, () => ({ sizeBytes: size }));
+  assert.deepEqual(checkReplyAttachments(files(6, 3 * MB)), { ok: true });
+  assert.equal(checkReplyAttachments(files(7, 1000)).ok, false);
+  assert.equal(checkReplyAttachments(files(5, 5 * MB)).ok, false); // 25 MB
+  assert.deepEqual(checkReplyAttachments([]), { ok: true });
+});
+
+test("orphanPaths: objects in storage with no attachments row, and nothing else", () => {
+  assert.deepEqual(orphanPaths(["u/p/a.png", "u/p/b.png", "u/p/c.png"], ["u/p/a.png"]), ["u/p/b.png", "u/p/c.png"]);
+  assert.deepEqual(orphanPaths(["u/p/a.png"], ["u/p/a.png", "u/p/gone.png"]), []);
+  assert.deepEqual(orphanPaths([], ["u/p/a.png"]), []);
 });

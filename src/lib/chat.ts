@@ -1,6 +1,7 @@
 import "server-only";
 import { attachmentParts, withAttachmentsInFirstUserTurn } from "@/lib/attachments/parts";
 import { modelAcceptsImages } from "@/lib/attachments/model";
+import { checkReplyAttachments } from "@/lib/attachments/rules";
 import { AttachmentUnavailableError, listAttachments, readAttachmentBytes } from "@/lib/attachments/store";
 import { chatCompletion, configuredModel, type ChatMessage } from "@/lib/openrouter";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
@@ -53,6 +54,9 @@ export async function replyInThread(prdId: string, userMessage?: string): Promis
   const attachments = await listAttachments(prdId);
   let imageParts: ReturnType<typeof attachmentParts> = [];
   if (attachments.length > 0) {
+    // Rows can be inserted directly through the API, so the limits are re-checked before downloading anything.
+    const within = checkReplyAttachments(attachments);
+    if (!within.ok) throw new ChatError(within.error, "attachment");
     if (!(await modelAcceptsImages())) {
       throw new ChatError(
         "The configured AI model cannot read images. Remove the attachments or change the model.",

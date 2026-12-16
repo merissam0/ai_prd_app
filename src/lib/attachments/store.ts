@@ -4,8 +4,11 @@ import {
   ATTACHMENT_BUCKET,
   MAX_BYTES_PER_PRD,
   MAX_IMAGES_PER_PRD,
+  attachmentBytesOk,
   extensionFor,
+  isNotFoundError,
   isObjectMissing,
+  orphanPaths,
   sanitizeDisplayName,
   sniffImage,
   validateUploadRequest,
@@ -77,6 +80,7 @@ export async function requestUploads(
   if (!prd) return { ok: false, error: "That PRD was not found." };
 
   await sweepStaleRows();
+  await reapOrphanObjects(prdId);
 
   const { count: userCount, error: countError } = await supabase
     .from("attachments")
@@ -110,6 +114,8 @@ export async function requestUploads(
     };
   });
   const { error: insertError } = await supabase.from("attachments").insert(rows);
+  // 23514: the database's own cap (a trigger) refused the rows, for example when two requests raced.
+  if (insertError?.code === "23514") return { ok: false, error: "Attachment limit reached for this PRD. Remove some first." };
   if (insertError) throw new Error(`requestUploads insert failed: ${insertError.code}`);
 
   const uploads: UploadSlot[] = [];
@@ -143,6 +149,31 @@ async function sweepStaleRows(): Promise<void> {
   }
 }
 
+/** Every object path currently stored in this user's folder for the PRD. */
+async function listStoredPaths(prdId: string): Promise<string[]> {
+  const { supabase, user } = await requireUser();
+  const prefix = `${user.id}/${prdId}`;
+  const { data, error } = await supabase.storage.from(ATTACHMENT_BUCKET).list(prefix, { limit: 100 });
+  if (error) throw new Error("listStoredPaths failed: storage");
+  return data.map((o) => `${prefix}/${o.name}`);
+}
+
+/**
+ * A signed upload URL keeps working for two hours even after its row and file were deleted, so a late PUT can
+ * recreate a file nothing points at. Cleanup therefore cannot be driven by rows alone: delete stored files in
+ * this PRD's folder that have no row. A real in-flight upload always has its row, so it is never touched.
+ */
+async function reapOrphanObjects(prdId: string): Promise<void> {
+  const { supabase } = await requireUser();
+  const [stored, rows] = await Promise.all([
+    listStoredPaths(prdId),
+    supabase.from("attachments").select("storage_path").eq("prd_id", prdId),
+  ]);
+  if (rows.error) throw new Error(`reapOrphanObjects failed: ${rows.error.code}`);
+  const orphans = orphanPaths(stored, rows.data.map((r) => r.storage_path as string));
+  if (orphans.length > 0) await supabase.storage.from(ATTACHMENT_BUCKET).remove(orphans);
+}
+
 async function loadRow(attachmentId: string): Promise<Row | null> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("attachments").select(COLUMNS).eq("id", attachmentId).maybeSingle();
@@ -158,11 +189,18 @@ async function discard(row: Row): Promise<void> {
   if (rowError) console.error("[attachments] row cleanup failed:", rowError.code);
 }
 
-async function download(path: string): Promise<Uint8Array | null> {
+type Downloaded = { kind: "ok"; bytes: Uint8Array } | { kind: "missing" } | { kind: "error" };
+
+async function download(path: string): Promise<Downloaded> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.storage.from(ATTACHMENT_BUCKET).download(path);
-  if (error || !data) return null;
-  return new Uint8Array(await data.arrayBuffer());
+  if (error) {
+    // The error carries the HTTP response in `originalError` for storage failures; classify what we can see.
+    const info = error as { name?: string; message?: string; statusCode?: string | number; code?: string };
+    return isNotFoundError(info) ? { kind: "missing" } : { kind: "error" };
+  }
+  if (!data) return { kind: "error" };
+  return { kind: "ok", bytes: new Uint8Array(await data.arrayBuffer()) };
 }
 
 /**
@@ -177,12 +215,17 @@ export async function finalizeUpload(
   if (!row) return { ok: false, error: "That attachment was not found." };
   const name = row.original_name;
 
-  const bytes = await download(row.storage_path);
-  if (!bytes) {
+  const got = await download(row.storage_path);
+  if (got.kind === "error") {
+    // A network or server hiccup says nothing about the file: keep it and let the user retry.
+    return { ok: false, error: `Could not check “${name}” right now. Please try again.` };
+  }
+  if (got.kind === "missing") {
     await discard(row);
     return { ok: false, error: `The upload of “${name}” did not complete. Please try again.` };
   }
-  if (bytes.length !== row.size_bytes || sniffImage(bytes) !== row.mime) {
+  const bytes = got.bytes;
+  if (!attachmentBytesOk(bytes.length, row.size_bytes) || sniffImage(bytes) !== row.mime) {
     await discard(row);
     return { ok: false, error: `“${name}” is not a valid ${row.mime.replace("image/", "").toUpperCase()} image.` };
   }
@@ -241,9 +284,10 @@ export async function removeAttachment(attachmentId: string): Promise<void> {
 /** Deletes every file of a PRD. Rows go with the PRD itself (cascade), so call this before deletePrd. */
 export async function removeAllForPrd(prdId: string): Promise<void> {
   const { supabase } = await requireUser();
-  const all = await listAttachments(prdId);
-  if (all.length === 0) return;
-  const { error } = await supabase.storage.from(ATTACHMENT_BUCKET).remove(all.map((a) => a.path));
+  // List the folder rather than the rows: it also catches files that have no row (see reapOrphanObjects).
+  const paths = await listStoredPaths(prdId);
+  if (paths.length === 0) return;
+  const { error } = await supabase.storage.from(ATTACHMENT_BUCKET).remove(paths);
   if (error) throw new Error("removeAllForPrd failed: storage");
 }
 
@@ -252,8 +296,11 @@ export async function removeAllForPrd(prdId: string): Promise<void> {
  * the row. Anything else throws AttachmentUnavailableError, so a bad file is never served or sent to the model.
  */
 export async function readAttachmentBytes(a: Attachment): Promise<{ bytes: Uint8Array; mime: ImageMime }> {
-  const bytes = await download(a.path);
-  const sniffed = bytes ? sniffImage(bytes) : null;
-  if (!bytes || !sniffed || sniffed !== a.mime) throw new AttachmentUnavailableError(a.name);
-  return { bytes, mime: sniffed };
+  // A row is user-written: refuse an absurd declared size before downloading anything.
+  if (!attachmentBytesOk(a.sizeBytes, a.sizeBytes)) throw new AttachmentUnavailableError(a.name);
+  const got = await download(a.path);
+  if (got.kind !== "ok" || !attachmentBytesOk(got.bytes.length, a.sizeBytes)) throw new AttachmentUnavailableError(a.name);
+  const sniffed = sniffImage(got.bytes);
+  if (!sniffed || sniffed !== a.mime) throw new AttachmentUnavailableError(a.name);
+  return { bytes: got.bytes, mime: sniffed };
 }

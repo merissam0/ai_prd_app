@@ -91,3 +91,37 @@ export function isObjectMissing(result: {
   const { error } = result;
   return error === null || error.code === "NoSuchKey" || String(error.statusCode) === "404";
 }
+
+/** A clear "that object does not exist" from storage. A network error or a 5xx is NOT this, so a good file is never discarded for it. */
+export function isNotFoundError(error: { code?: string; statusCode?: string | number; message?: string } | null): boolean {
+  if (!error) return false;
+  return error.code === "NoSuchKey" || String(error.statusCode) === "404" || /not found/i.test(error.message ?? "");
+}
+
+/**
+ * A stored object must be exactly as large as its row says and within the image cap. A row is written by the
+ * user, so its declared size alone proves nothing: a forged row could claim 12 bytes for a 10 MB object.
+ */
+export function attachmentBytesOk(actualBytes: number, declaredBytes: number): boolean {
+  return actualBytes === declaredBytes && actualBytes >= MIN_IMAGE_BYTES && actualBytes <= MAX_IMAGE_BYTES;
+}
+
+/**
+ * Checked from row metadata BEFORE any file is downloaded for an AI reply. Rows can be inserted directly
+ * through the API, so the limits are enforced here and in the database, not only when uploading.
+ */
+export function checkReplyAttachments(files: { sizeBytes: number }[]): { ok: true } | { ok: false; error: string } {
+  if (files.length > MAX_IMAGES_PER_PRD) {
+    return { ok: false, error: `This PRD has more than ${MAX_IMAGES_PER_PRD} attachments. Remove some and try again.` };
+  }
+  if (files.reduce((sum, f) => sum + f.sizeBytes, 0) > MAX_BYTES_PER_PRD) {
+    return { ok: false, error: `This PRD's attachments are over ${mb(MAX_BYTES_PER_PRD)}. Remove some and try again.` };
+  }
+  return { ok: true };
+}
+
+/** Stored objects that no attachments row points at. A signed upload URL can recreate a deleted object, so cleanup cannot rely on rows. */
+export function orphanPaths(storedPaths: string[], rowPaths: string[]): string[] {
+  const known = new Set(rowPaths);
+  return storedPaths.filter((p) => !known.has(p));
+}

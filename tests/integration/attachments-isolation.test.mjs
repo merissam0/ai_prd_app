@@ -202,3 +202,28 @@ test("the owner can delete their object, after which it is gone", async () => {
   const dl = await storage(A, `object/authenticated/${BUCKET}/${rowA.path}`);
   assert.ok(dl.status === 400 || dl.status === 404, `expected gone, got ${dl.status}`);
 });
+
+// KNOWN SUPABASE BEHAVIOUR, pinned on purpose: a signed upload URL keeps working for two hours even after the object
+// and its row were deleted, so a late PUT can recreate a file nothing points at. The app cannot prevent that, so it
+// cleans up by listing the PRD's storage folder (reapOrphanObjects, removeAllForPrd), not by rows alone.
+// If this test starts failing, Supabase changed the behaviour: the reaper may no longer be needed.
+test("known limitation: a signed upload URL can recreate an object after its file and row were deleted", async () => {
+  const r = await makeRow(A, prdA);
+  assert.equal(r.res.status, 201);
+  const { url } = await signedUploadUrl(A, r.path);
+  assert.equal((await put(url, PNG12)).status, 200, "first upload");
+  assert.ok((await storage(A, `object/${BUCKET}/${r.path}`, { method: "DELETE" })).ok);
+  assert.ok((await rest(A, `attachments?id=eq.${r.id}`, { method: "DELETE" })).ok);
+  assert.equal((await put(url, PNG12)).status, 200, "re-PUT recreates the orphan (known)");
+  // The owner can still remove it by path, which is what the app's folder-based cleanup does.
+  assert.ok((await storage(A, `object/${BUCKET}/${r.path}`, { method: "DELETE" })).ok);
+});
+
+test("the database caps attachments per PRD even when rows are inserted directly", async () => {
+  const prd = (await (await rest(A, "prds", { method: "POST", body: JSON.stringify({ title: "cap test" }) })).json())[0].id;
+  await rest(A, "prd_versions", { method: "POST", body: JSON.stringify({ prd_id: prd, version_number: 1, content: "x" }) });
+  const statuses = [];
+  for (let i = 0; i < 8; i++) statuses.push((await makeRow(A, prd)).res.status);
+  await rest(A, `prds?id=eq.${prd}`, { method: "DELETE" });
+  assert.equal(statuses.filter((s) => s === 201).length, 6, `statuses: ${statuses}`);
+});
