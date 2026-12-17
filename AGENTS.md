@@ -89,7 +89,7 @@ The code is ready (see "Password reset and password field"); the dashboard toggl
 4. **Toggle:** Authentication > Providers > Email: switch on **Confirm email**, save.
 5. **Test with your own inbox:** sign up shows "We sent a confirmation link"; the link shows a Continue button, then lands signed in; signing in unconfirmed shows "Please confirm your email first" with Resend (check that a wrong password still shows only "Invalid email or password"); signing up with an existing address gives the same notice as a new one; accounts created while the toggle was off should still sign in (assumed, unverified).
 6. **Tests:** `npm run test:integration` signs up its own users and expects a session, so run it with the toggle off or against a separate test project.
-Also at deploy: Vercel environment variables, security headers, and the security scans.
+Also at deploy: Vercel environment variables and the security scans. Done in `next.config.ts` and the two AI pages: basic security headers (nosniff, frame deny, referrer policy, permissions policy) and `maxDuration = 60` on `/prds/new` and `/prds/[id]` (the reviewer call runs in their Server Actions). Still to do: a Content-Security-Policy (needs a nonce or hash for the inline theme script and Next's own inline scripts).
 
 ## Cache Components notes
 
