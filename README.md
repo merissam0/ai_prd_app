@@ -34,6 +34,7 @@ You need Node.js, a Supabase project, and an OpenRouter API key.
 2. **Environment:** copy `.env.example` to `.env.local` and fill in:
    - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Supabase > Project Settings > API Keys; the publishable key is meant for the browser)
    - `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` (server-only; never prefix them with `NEXT_PUBLIC_`)
+   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is optional (a public Cloudflare Turnstile site key); leave it unset locally and the sign-in/sign-up CAPTCHA is simply not shown
 
    The Supabase `service_role` key is never used by this app. Do not commit `.env.local`.
 3. **Database:** run every file in `supabase/migrations/` **in order** in the Supabase SQL Editor. (The attachment migrations create things that a later migration removes; run them all anyway.) `supabase/verify_rls.sql` has queries to confirm RLS is on for every table.

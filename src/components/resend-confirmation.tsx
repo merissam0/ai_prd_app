@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { CaptchaField } from "@/components/captcha-field";
 import { resendConfirmation } from "@/app/auth-actions";
 import type { FormState } from "@/lib/schemas";
 
@@ -9,6 +10,7 @@ export function ResendConfirmation({ email }: { email: string }) {
   return (
     <form action={action} className="text-sm">
       <input type="hidden" name="email" value={email} />
+      <CaptchaField resetKey={state} />
       <button type="submit" disabled={pending} className="underline disabled:opacity-60">
         {pending ? "Sending…" : "Resend confirmation email"}
       </button>

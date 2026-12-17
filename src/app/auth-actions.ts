@@ -4,7 +4,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema, newPasswordSchema } from "@/lib/auth-schemas";
 import { classifySignInError, confirmLink, isPlausibleTokenHash } from "@/lib/auth-links";
+import { CAPTCHA_FAILED_MESSAGE, captchaOptions, captchaProblem, isCaptchaFailure } from "@/lib/captcha";
 import { credentialsSchema, signInSchema, type FormState } from "@/lib/schemas";
+
+/** True when this deployment has a Turnstile site key (the widget is shown and a token is expected). */
+function captchaOn() {
+  return Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+}
 
 function parseCredentials(formData: FormData) {
   return credentialsSchema.safeParse({
@@ -19,12 +25,19 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     return { error: parsed.error.issues[0].message, values: { email: String(formData.get("email") ?? "") } };
   }
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait, values: { email: parsed.data.email } };
+
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp(parsed.data);
+  const { data, error } = await supabase.auth.signUp({
+    ...parsed.data,
+    options: captchaOptions(formData, captchaOn()),
+  });
 
   if (error) {
     // Real cause goes to the server log; the user sees a generic message.
     console.error("[auth] signUp failed:", error.code ?? error.status);
+    if (isCaptchaFailure(error.code)) return { error: CAPTCHA_FAILED_MESSAGE, values: { email: parsed.data.email } };
     return { error: "Could not create your account. Check your details and try again.", values: { email: parsed.data.email } };
   }
   if (!data.session) {
@@ -47,10 +60,18 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     return { error: "Invalid email or password.", values: { email: String(formData.get("email") ?? "") } };
   }
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait, values: { email: parsed.data.email } };
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options: captchaOptions(formData, captchaOn()),
+  });
   if (error) {
     console.error("[auth] signIn failed:", error.code ?? error.status);
+    // A refused CAPTCHA token says nothing about the account, so it must not read as "wrong password".
+    if (isCaptchaFailure(error.code)) return { error: CAPTCHA_FAILED_MESSAGE, values: { email: parsed.data.email } };
     // As far as we know Supabase checks the password first, so this appears only to someone who knows it
     // (unverified: confirm when "Confirm email" is switched on).
     if (classifySignInError(error.code) === "unconfirmed") {
@@ -81,12 +102,17 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: { email } };
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait, values: { email: parsed.data.email } };
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email);
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, captchaOptions(formData, captchaOn()));
   if (error) {
     // Logged by code only. A failure (for example the email rate limit) must not look different to the visitor
     // from a success, or it would reveal which addresses exist.
     console.error("[auth] resetPasswordForEmail failed:", error.code ?? error.status);
+    // Safe to tell the visitor: it does not depend on whether the address has an account.
+    if (isCaptchaFailure(error.code)) return { error: CAPTCHA_FAILED_MESSAGE, values: { email: parsed.data.email } };
   }
   return {
     notice: "If that email has an account, we've sent a link to reset the password. It can take a few minutes to arrive.",
@@ -124,9 +150,19 @@ export async function resendConfirmation(_prev: FormState, formData: FormData): 
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait };
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.resend({ type: "signup", email: parsed.data.email });
-  if (error) console.error("[auth] resend confirmation failed:", error.code ?? error.status);
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    options: captchaOptions(formData, captchaOn()),
+  });
+  if (error) {
+    console.error("[auth] resend confirmation failed:", error.code ?? error.status);
+    if (isCaptchaFailure(error.code)) return { error: CAPTCHA_FAILED_MESSAGE };
+  }
   return { notice: "If that account still needs confirming, we've sent a new link." };
 }
 

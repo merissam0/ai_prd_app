@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, signUp } from "@/app/auth-actions";
+import { CaptchaField } from "@/components/captcha-field";
 import { ResendConfirmation } from "@/components/resend-confirmation";
 import { PasswordField } from "@/components/password-field";
 import { SubmitButton } from "@/components/submit-button";
@@ -52,6 +53,7 @@ export function AuthForm({ mode, linkInvalid = false }: { mode: "signin" | "sign
             </Link>
           </p>
         )}
+        <CaptchaField resetKey={state} />
         {state.error && (
           <p role="alert" className="text-sm text-danger-text">
             {state.error}
