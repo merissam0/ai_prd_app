@@ -1,5 +1,5 @@
 -- Run in the Supabase SQL Editor AFTER the migrations. Read-only checks.
--- Expected table privileges for `authenticated` (query 9): ai_usage INSERT, SELECT; messages DELETE, INSERT, SELECT;
+-- Expected table privileges (query 9): `anon` none (no rows); `authenticated`: ai_usage INSERT, SELECT; messages DELETE, INSERT, SELECT;
 -- prd_versions DELETE, INSERT, SELECT; prds DELETE, INSERT, SELECT, UPDATE; user_settings DELETE, INSERT, SELECT, UPDATE.
 -- Expected policy counts: ai_usage 2, messages 3, prd_versions 3, prds 4, user_settings 4.
 
@@ -54,10 +54,13 @@ union all
 select 'bucket', id from storage.buckets where id = 'prd-attachments'; -- a row here means the bucket is still to be deleted by hand
 
 -- 9) After the "explicit grants" migration: the signed-in role must have exactly the privileges the policies allow
--- (no TRUNCATE/REFERENCES/TRIGGER). Without these grants every signed-in query fails with error 42501.
-select table_name, string_agg(privilege_type, ', ' order by privilege_type) as privileges
+-- (no TRUNCATE/REFERENCES/TRIGGER), and `anon` must have none. Compare with the expected list at the top of this
+-- file; this query only lists, it does not assert. A table missing from the `authenticated` rows has no
+-- privilege at all, which is a failure: every signed-in query on it fails with error 42501. Any `anon` row is
+-- also a failure.
+select grantee, table_name, string_agg(privilege_type, ', ' order by privilege_type) as privileges
 from information_schema.role_table_grants
-where table_schema = 'public' and grantee = 'authenticated'
+where table_schema = 'public' and grantee in ('authenticated', 'anon')
   and table_name in ('prds', 'prd_versions', 'messages', 'user_settings', 'ai_usage')
-group by table_name
-order by table_name;
+group by grantee, table_name
+order by grantee, table_name;
