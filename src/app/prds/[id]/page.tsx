@@ -14,6 +14,9 @@ const REVIEW_NOTICES: Record<string, string> = {
   credits: "Your PRD was saved, but the AI service is out of credits. Add credits to the OpenRouter account, then run the opening review below.",
 };
 
+// The reviewer call runs inside this page's Server Actions; give it room (Next.js docs: set maxDuration on the page).
+export const maxDuration = 60;
+
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
