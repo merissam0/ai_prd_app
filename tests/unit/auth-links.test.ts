@@ -19,3 +19,9 @@ test("an unconfirmed email is told apart from a wrong password, everything else 
     assert.equal(classifySignInError(c), "invalid", String(c));
   }
 });
+
+test("an emailed token must look like a token: bounded length, no whitespace or markup", async () => {
+  const { isPlausibleTokenHash } = await import("../../src/lib/auth-links.ts");
+  for (const ok of ["abc123", "pkce_" + "a".repeat(40), "a".repeat(256), "A-b_c.d"]) assert.equal(isPlausibleTokenHash(ok), true, ok);
+  for (const bad of ["", " ", "a b", "a".repeat(257), "<script>", "a\nb", "a/b", "a?b=c"]) assert.equal(isPlausibleTokenHash(bad), false, JSON.stringify(bad));
+});

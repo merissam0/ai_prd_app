@@ -1,4 +1,5 @@
-// Shared limits. The DB has matching CHECK constraints (see supabase/migrations).
+// Shared limits. The database enforces the same limits (CHECK constraints and triggers, see supabase/migrations,
+// notably 20261219000000_db_limits.sql), because users can call the API directly with their own token.
 export const MAX_PRD_CHARS = 40_000;
 export const MAX_MESSAGE_CHARS = 4_000;
 export const MAX_TITLE_CHARS = 200;
@@ -12,3 +13,10 @@ export const MAX_PRDS_PER_USER = 50;
 /** How many recent chat messages are sent to the model with the latest PRD version. */
 export const CONTEXT_MESSAGES = 20;
 export const MAX_REPLY_TOKENS = 2_000;
+/**
+ * The pages that run the reviewer (/prds/new, /prds/[id]) set `export const maxDuration = 60`; Next.js needs that as a
+ * literal in the page file, so keep it equal to this. The model call must give up before the function is killed, or the
+ * reply is billed and a daily reservation used, yet nothing is saved.
+ */
+export const MAX_FUNCTION_SECONDS = 60;
+export const AI_TIMEOUT_MS = 50_000;

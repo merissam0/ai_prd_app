@@ -19,3 +19,8 @@ export function confirmLink(type: string | null): ConfirmLink | null {
 export function classifySignInError(code: string | undefined): "unconfirmed" | "invalid" {
   return code === "email_not_confirmed" ? "unconfirmed" : "invalid";
 }
+
+/** Emailed tokens are short URL-safe strings. Anything else is refused before it is sent to Supabase. */
+export function isPlausibleTokenHash(value: string): boolean {
+  return /^[A-Za-z0-9._-]{1,256}$/.test(value);
+}
