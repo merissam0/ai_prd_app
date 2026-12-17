@@ -65,6 +65,16 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 - On New PRD the user can paste text or choose a PDF. The PDF's text is extracted **in the browser** (`unpdf`, loaded only when a PDF is chosen; `src/lib/prd-import-client.ts`) and put in the PRD box for the user to check and edit. The server only ever receives ordinary PRD text, validated by the same zod schema, so there is no new trust boundary. The PDF itself is not uploaded or stored by this flow, and the reviewer reads text only (no images, designs, layout or tables); the UI says so.
 - Pure rules live in `src/lib/prd-import.ts` (unit tested): pages joined, control characters removed, at least 50 characters, never truncated (over 40,000 characters is refused with by-how-much). A scanned PDF (no text), a fake `.pdf` (checked by `%PDF-` bytes) and encrypted/damaged files each get a clear message asking the user to paste instead.
 
+## Look and theme
+
+- "Modern SaaS" look (cool whites, indigo-violet accent, rounded cards), chosen by the user from three mockups. Colours are semantic tokens in `src/app/globals.css` (`bg-surface`, `text-muted`, `border-line`, `bg-accent-soft`, `text-danger-text`...); shared class strings (buttons, input, card, pill, chip) are in `src/lib/ui.ts`. Do not add raw `zinc`/`red` colours or per-component `dark:` colour pairs: change the tokens.
+- Light/dark: `<html data-theme>` is set before first paint by `THEME_SCRIPT` (`src/lib/theme.ts`, a fixed string, unit tested: saved choice, else OS setting, else light if storage is blocked); the header toggle (`theme-toggle.tsx`) flips it and saves it in `localStorage`. Tailwind's `dark:` variant follows `data-theme` (`@custom-variant` in `globals.css`). `tests/unit/theme-contrast.test.ts` reads the real CSS and fails if any text/background pair is under 4.5:1 contrast in either theme (it caught a dark-mode button at 4.47:1). Keep every token a 6-digit hex.
+- Signed-out landing page: `/` shows `src/components/landing.tsx` to visitors and the PRD list to signed-in users (`routeAccess` allows `/` for everyone; the list itself still calls `requireUser()`).
+- Gap headings "N. Title (Severity: High|Medium|Low)" in a review become a coloured pill (`splitSeverity` in `src/lib/severity.ts`, unit tested; anything else renders as a plain heading).
+- `THEME_SCRIPT` is an inline script in `<head>`: when the site CSP is added at deploy, it needs a nonce or a hash.
+- `/` for a visitor whose cookie signature still verifies but whose user is gone (revoked session) redirects to `/auth/reset-session`, like `requireUser()`; without that the landing page's Sign in link bounced back to `/` in a loop (found by both reviews, re-checked live by revoking a session).
+- After editing `globals.css`, the dev server may keep serving the old compiled CSS (a plain `touch` did not refresh it; a real content change did).
+
 ## Text only: no attachments
 
 - The reviewer reads PRD text only. Image and PDF attachments were built (PRs #3 and #4) and then **removed** because the product decision is text only; the history is in git and `docs/reviews/`. Migration `20261218000000_remove_attachments.sql` drops the `attachments` table, its trigger function and the storage policies; the `prd-attachments` bucket is emptied and deleted by hand in the dashboard (Supabase blocks bucket deletes in SQL).

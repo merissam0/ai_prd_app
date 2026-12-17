@@ -13,12 +13,12 @@ export function ResendConfirmation({ email }: { email: string }) {
         {pending ? "Sending…" : "Resend confirmation email"}
       </button>
       {state.error && (
-        <p role="alert" className="mt-2 text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-2 text-danger-text">
           {state.error}
         </p>
       )}
       {state.notice && (
-        <p role="status" className="mt-2 text-zinc-700 dark:text-zinc-300">
+        <p role="status" className="mt-2 text-foreground">
           {state.notice}
         </p>
       )}

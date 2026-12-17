@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { confirmEmailLink } from "@/app/auth-actions";
+import { ui } from "@/lib/ui";
 
 /** `kind` null means the link is missing its token or has a type we do not accept. */
 export function ConfirmLinkForm({ kind, token, type }: { kind: "recovery" | "email" | null; token: string; type: string }) {
   if (!kind) {
     return (
-      <div className="mx-auto max-w-sm">
-        <h1 className="text-2xl font-semibold tracking-tight">This link is not valid</h1>
-        <p className="mt-2 text-sm text-zinc-500">It may be incomplete. Request a new one from the sign-in page.</p>
+      <div className="mx-auto max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm">
+        <h1 className="text-2xl font-bold tracking-tight">This link is not valid</h1>
+        <p className="mt-2 text-sm text-muted">It may be incomplete. Request a new one from the sign-in page.</p>
         <p className="mt-6 text-sm">
           <Link href="/login" className="underline">
             Go to sign in
@@ -18,9 +19,9 @@ export function ConfirmLinkForm({ kind, token, type }: { kind: "recovery" | "ema
   }
   const reset = kind === "recovery";
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="text-2xl font-semibold tracking-tight">{reset ? "Reset your password" : "Confirm your email"}</h1>
-      <p className="mt-2 text-sm text-zinc-500">
+    <div className="mx-auto max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm">
+      <h1 className="text-2xl font-bold tracking-tight">{reset ? "Reset your password" : "Confirm your email"}</h1>
+      <p className="mt-2 text-sm text-muted">
         {reset ? "Continue to choose a new password." : "Continue to finish creating your account."}
       </p>
       <form action={confirmEmailLink} className="mt-6">
@@ -28,7 +29,7 @@ export function ConfirmLinkForm({ kind, token, type }: { kind: "recovery" | "ema
         <input type="hidden" name="type" value={type} />
         <button
           type="submit"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          className={ui.btn}
         >
           Continue
         </button>

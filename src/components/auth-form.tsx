@@ -7,9 +7,9 @@ import { ResendConfirmation } from "@/components/resend-confirmation";
 import { PasswordField } from "@/components/password-field";
 import { SubmitButton } from "@/components/submit-button";
 import type { FormState } from "@/lib/schemas";
+import { ui } from "@/lib/ui";
 
-const input =
-  "mt-1 w-full rounded-md border border-zinc-300 bg-transparent px-3 py-2 text-sm dark:border-zinc-700";
+const input = `mt-1 ${ui.input}`;
 
 export function AuthForm({ mode, linkInvalid = false }: { mode: "signin" | "signup"; linkInvalid?: boolean }) {
   const [state, action] = useActionState<FormState, FormData>(
@@ -19,12 +19,12 @@ export function AuthForm({ mode, linkInvalid = false }: { mode: "signin" | "sign
   const isSignIn = mode === "signin";
 
   return (
-    <div className="mx-auto max-w-sm">
-      <h1 className="text-2xl font-semibold tracking-tight">
+    <div className="mx-auto max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm">
+      <h1 className="text-2xl font-bold tracking-tight">
         {isSignIn ? "Sign in" : "Create your account"}
       </h1>
       {linkInvalid && !state.error && (
-        <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="mt-4 text-sm text-danger-text">
           That confirmation link has expired or was already used. Sign in, and we can send a new one if your email still needs confirming.
         </p>
       )}
@@ -47,18 +47,18 @@ export function AuthForm({ mode, linkInvalid = false }: { mode: "signin" | "sign
         />
         {isSignIn && (
           <p className="-mt-2 text-sm">
-            <Link href="/forgot-password" className="text-zinc-500 underline">
+            <Link href="/forgot-password" className="text-accent-text underline">
               Forgot password?
             </Link>
           </p>
         )}
         {state.error && (
-          <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="text-sm text-danger-text">
             {state.error}
           </p>
         )}
         {state.notice && (
-          <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
+          <p role="status" className="text-sm text-foreground">
             {state.notice}
           </p>
         )}
@@ -71,7 +71,7 @@ export function AuthForm({ mode, linkInvalid = false }: { mode: "signin" | "sign
           <ResendConfirmation email={state.values.email} />
         </div>
       )}
-      <p className="mt-6 text-sm text-zinc-500">
+      <p className="mt-6 text-sm text-muted">
         {isSignIn ? "New here? " : "Already have an account? "}
         <Link href={isSignIn ? "/signup" : "/login"} className="underline">
           {isSignIn ? "Create an account" : "Sign in"}

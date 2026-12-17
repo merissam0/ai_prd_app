@@ -13,9 +13,9 @@ export function OpeningReviewButton({ prdId }: { prdId: string }) {
   );
   return (
     <form action={action} className="space-y-2">
-      <p className="text-sm text-zinc-500">No review yet.</p>
+      <p className="text-sm text-muted">No review yet.</p>
       {state.error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger-text">
           {state.error}
         </p>
       )}

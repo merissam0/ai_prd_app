@@ -9,11 +9,11 @@ export async function UserNav() {
 
   return (
     <div className="flex items-center gap-3 text-sm">
-      <span className="hidden text-zinc-500 sm:inline">{data.user.email}</span>
+      <span className="hidden text-muted sm:inline">{data.user.email}</span>
       <form action={signOut}>
         <button
           type="submit"
-          className="rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          className="rounded-xl border border-line bg-surface px-3 py-1 hover:bg-accent-soft"
         >
           Sign out
         </button>

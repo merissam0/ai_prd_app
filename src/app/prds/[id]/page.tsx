@@ -16,7 +16,7 @@ const REVIEW_NOTICES: Record<string, string> = {
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-zinc-500">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
       <Thread params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -47,31 +47,31 @@ async function Thread({
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{prd.title}</h1>
-          <p className="mt-1 text-sm text-zinc-500">
+          <h1 className="text-2xl font-bold tracking-tight">{prd.title}</h1>
+          <p className="mt-1 text-sm text-muted">
             Reviewer lens: {PERSONA_LABELS[prd.persona]} · PRD version {version.version_number}
           </p>
         </div>
         <details className="relative text-sm">
-          <summary className="cursor-pointer list-none rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
+          <summary className="cursor-pointer list-none rounded-xl border border-line bg-surface px-3 py-1 hover:bg-accent-soft">
             Delete
           </summary>
           <form
             action={deletePrdAction}
-            className="absolute right-0 z-10 mt-2 w-64 rounded-md border border-zinc-300 bg-white p-3 shadow dark:border-zinc-700 dark:bg-zinc-950"
+            className="absolute right-0 z-10 mt-2 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg"
           >
             <input type="hidden" name="prdId" value={prd.id} />
             <p className="mb-2">Delete this PRD and its whole conversation? This cannot be undone.</p>
-            <button type="submit" className="rounded-md bg-red-600 px-3 py-1 text-white hover:bg-red-700">
+            <button type="submit" className="rounded-xl bg-danger-text px-3 py-1 font-medium text-surface hover:brightness-95">
               Yes, delete
             </button>
           </form>
         </details>
       </div>
 
-      <details className="rounded-lg border border-zinc-200 dark:border-zinc-800">
+      <details className="rounded-2xl border border-line bg-surface">
         <summary className="cursor-pointer px-4 py-2 text-sm font-medium">Show PRD text</summary>
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-t border-zinc-200 p-4 font-mono text-xs dark:border-zinc-800">
+        <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-t border-line p-4 font-mono text-xs">
           {version.content}
         </pre>
       </details>
@@ -80,7 +80,7 @@ async function Thread({
         {messages.length === 0 ? (
           <>
             {reviewNotice && (
-              <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+              <p role="status" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-text">
                 {reviewNotice}
               </p>
             )}
@@ -92,8 +92,8 @@ async function Thread({
               key={m.id}
               className={
                 m.role === "user"
-                  ? "ml-auto max-w-[85%] rounded-lg bg-zinc-100 px-4 py-3 text-sm dark:bg-zinc-900"
-                  : "max-w-[95%] rounded-lg border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800"
+                  ? "ml-auto max-w-[85%] rounded-2xl bg-accent-soft px-4 py-3 text-sm"
+                  : "max-w-[95%] rounded-2xl border border-line bg-surface px-4 py-3 text-sm shadow-sm"
               }
             >
               {m.role === "assistant" ? (
@@ -102,7 +102,7 @@ async function Thread({
                 <p className="whitespace-pre-wrap">{m.content}</p>
               )}
               {m.role === "assistant" && m.model && (
-                <p className="mt-2 text-xs text-zinc-500">
+                <p className="mt-2 text-xs text-muted">
                   {m.model}
                   {m.prompt_tokens != null && m.completion_tokens != null
                     ? ` · ${m.prompt_tokens.toLocaleString()} in / ${m.completion_tokens.toLocaleString()} out tokens`
