@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema, newPasswordSchema } from "@/lib/auth-schemas";
-import { classifySignInError, confirmLink } from "@/lib/auth-links";
+import { classifySignInError, confirmLink, isPlausibleTokenHash } from "@/lib/auth-links";
 import { CAPTCHA_FAILED_MESSAGE, captchaOptions, captchaProblem, isCaptchaFailure } from "@/lib/captcha";
 import { credentialsSchema, signInSchema, type FormState } from "@/lib/schemas";
 
@@ -173,7 +173,7 @@ export async function resendConfirmation(_prev: FormState, formData: FormData): 
 export async function confirmEmailLink(formData: FormData) {
   const tokenHash = String(formData.get("token_hash") ?? "");
   const link = confirmLink(String(formData.get("type") ?? ""));
-  if (!link || !tokenHash) redirect(link?.failure ?? "/login?link=invalid");
+  if (!link || !isPlausibleTokenHash(tokenHash)) redirect(link?.failure ?? "/login?link=invalid");
 
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type: link.type, token_hash: tokenHash });

@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { MAX_REPLY_TOKENS } from "@/lib/limits";
+import { AI_TIMEOUT_MS, MAX_REPLY_TOKENS } from "@/lib/limits";
 
 /** An OpenRouter HTTP failure. Carries only the status: never headers, the key, or the PRD text. */
 export class OpenRouterError extends Error {
@@ -58,7 +58,7 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<Completio
       messages,
       max_tokens: MAX_REPLY_TOKENS,
     }),
-    signal: AbortSignal.timeout(90_000),
+    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
     cache: "no-store",
   });
 
