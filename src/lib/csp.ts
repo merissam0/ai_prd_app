@@ -5,12 +5,8 @@
 // Refused to ...") and blocks nothing. After a soak with no violations, enforce it by changing CSP_HEADER_NAME to
 // "Content-Security-Policy" (one line).
 //
-// Why scripts allow 'unsafe-inline': a nonce or hash policy needs every page rendered per request, and Next.js's
-// own docs say that is incompatible with Partial Prerendering (Cache Components, which this app uses). Next's
-// inline hydration scripts and our theme script (src/lib/theme.ts) are therefore inline. This weakens
-// script-src as an XSS defence; the rest of the policy still limits framing, plugins, base tags, form targets,
-// and where the page can connect or load images from (data leaving the page). Markdown from the model cannot
-// create scripts, images or links anyway (src/lib/markdown-config.ts).
+// Why scripts allow 'unsafe-inline', the limits of this policy, and what to test before enforcing it: see
+// "Content-Security-Policy" in AGENTS.md (one canonical copy, so the explanations cannot drift apart).
 //
 // Hosts: only Cloudflare Turnstile (src/components/captcha-field.tsx). The browser never talks to Supabase or the
 // AI provider (all calls happen on the server), so they are deliberately not in connect-src.

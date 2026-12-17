@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildCsp, CSP_HEADER_NAME } from "../../src/lib/csp.ts";
+import nextConfig from "../../next.config.ts";
 
 /** The value of one directive, e.g. directive(csp, "script-src") -> ["'self'", "'unsafe-inline'", ...]. */
 function directive(csp: string, name: string): string[] | null {
@@ -59,4 +60,18 @@ test("everything not listed falls back to this site only; images cannot be loade
 test("the value has no newlines and no empty directives", () => {
   assert.ok(!/\n/.test(prod));
   assert.ok(prod.split(";").every((p) => p.trim().length > 0));
+});
+
+test("no directive appears twice (browsers ignore the second one silently)", () => {
+  const names = prod.split(";").map((p) => p.trim().split(/\s+/)[0]);
+  assert.equal(new Set(names).size, names.length, `duplicated: ${names.join(", ")}`);
+});
+
+test("next.config.ts really sends the policy: exactly one CSP header on every path, with the built value", async () => {
+  const rules = await nextConfig.headers!();
+  const everywhere = rules.filter((r) => r.source === "/:path*").flatMap((r) => r.headers);
+  const csp = everywhere.filter((h) => /^content-security-policy/i.test(h.key));
+  assert.equal(csp.length, 1, "exactly one CSP header");
+  assert.equal(csp[0].key, CSP_HEADER_NAME);
+  assert.equal(csp[0].value, buildCsp({ isDev: false }));
 });

@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { buildCsp, CSP_HEADER_NAME } from "./src/lib/csp";
+import { buildCsp, CSP_HEADER_NAME } from "./src/lib/csp.ts";
 
 const nextConfig: NextConfig = {
   /* config options here */
