@@ -91,6 +91,17 @@ The code is ready (see "Password reset and password field"); the dashboard toggl
 6. **Tests:** `npm run test:integration` signs up its own users and expects a session, so run it with the toggle off or against a separate test project.
 Also at deploy: Vercel environment variables and the security scans. Done in `next.config.ts` and the two AI pages: basic security headers (nosniff, frame deny, referrer policy, permissions policy) and `maxDuration = 60` on `/prds/new` and `/prds/[id]` (the reviewer call runs in their Server Actions). Still to do: a Content-Security-Policy (needs a nonce or hash for the inline theme script and Next's own inline scripts).
 
+## Sign-up CAPTCHA (Cloudflare Turnstile)
+
+- Purpose: each account gets 40 AI replies a day, so scripted throwaway accounts multiply the OpenRouter spend; email confirmation alone does not stop that. The widget (`src/components/captcha-field.tsx`, package `@marsidev/react-turnstile`, pinned) sits in the sign-in, sign-up, forgot-password and resend-confirmation forms. Cloudflare writes a one-time token into the form (`cf-turnstile-response`); the Server Actions in `src/app/auth-actions.ts` pass it to Supabase as `options.captchaToken` (helpers and tests: `src/lib/captcha.ts`, `tests/unit/captcha.test.ts`). `/reset-password` needs a session, so it has no widget.
+- **On/off is `NEXT_PUBLIC_TURNSTILE_SITE_KEY`** (public site key). Unset = no widget, no token, nothing changes: local development and the dev Supabase project run that way, which keeps `npm run test:integration` working (it signs up users without a token). With the key set, an empty token is answered with "Please wait for the security check to finish" before Supabase is called.
+- The **secret key lives only in the Supabase dashboard** (Authentication > Attack Protection > CAPTCHA > Turnstile). Supabase, not this app, verifies the token with Cloudflare. Never put the secret in an env var here.
+- **Order matters at go-live:** (1) merge this code; (2) add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel (Production only, plain config) and redeploy; (3) only then switch CAPTCHA on in the production Supabase project. Switching it on first makes Supabase refuse every sign-in and sign-up, because the old forms send no token.
+- Cloudflare site settings: hostname `ai-prd-app.vercel.app` (add `localhost` only for a local try). Cloudflare's published test keys (site `1x00000000000000000000AA` always passes) were used for the browser check; they show a red "for testing only" banner.
+- CSP, when added: allow `https://challenges.cloudflare.com` in `script-src`, `frame-src` and `connect-src`.
+- Checked live with the always-pass test key on a production build: widget renders inside the card, token present in the form, a wrong-password sign-in still shows only "Invalid email or password.", an empty token shows the wait message, forgot-password shows the widget, and with no key set no widget appears. **Not tested:** real enforcement (Supabase refusing a missing/invalid token) and a real Turnstile challenge; verify both on production after step 3.
+- Known limits: with the widget visible, the sign-in page can show two widgets when "Resend confirmation email" appears (one per form); each token is single use and the widget resets after every submit.
+
 ## Cache Components notes
 
 - Anything that reads the session sits behind `<Suspense>`. User data is never cached with `use cache`.

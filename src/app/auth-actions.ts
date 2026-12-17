@@ -4,7 +4,13 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema, newPasswordSchema } from "@/lib/auth-schemas";
 import { classifySignInError, confirmLink } from "@/lib/auth-links";
+import { captchaOptions, captchaProblem } from "@/lib/captcha";
 import { credentialsSchema, signInSchema, type FormState } from "@/lib/schemas";
+
+/** True when this deployment has a Turnstile site key (the widget is shown and a token is expected). */
+function captchaOn() {
+  return Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+}
 
 function parseCredentials(formData: FormData) {
   return credentialsSchema.safeParse({
@@ -19,8 +25,14 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
     return { error: parsed.error.issues[0].message, values: { email: String(formData.get("email") ?? "") } };
   }
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait, values: { email: parsed.data.email } };
+
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp(parsed.data);
+  const { data, error } = await supabase.auth.signUp({
+    ...parsed.data,
+    options: captchaOptions(formData, captchaOn()),
+  });
 
   if (error) {
     // Real cause goes to the server log; the user sees a generic message.
@@ -47,8 +59,14 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     return { error: "Invalid email or password.", values: { email: String(formData.get("email") ?? "") } };
   }
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait, values: { email: parsed.data.email } };
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { error } = await supabase.auth.signInWithPassword({
+    ...parsed.data,
+    options: captchaOptions(formData, captchaOn()),
+  });
   if (error) {
     console.error("[auth] signIn failed:", error.code ?? error.status);
     // As far as we know Supabase checks the password first, so this appears only to someone who knows it
@@ -81,8 +99,11 @@ export async function requestPasswordReset(_prev: FormState, formData: FormData)
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: { email } };
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait, values: { email: parsed.data.email } };
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email);
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, captchaOptions(formData, captchaOn()));
   if (error) {
     // Logged by code only. A failure (for example the email rate limit) must not look different to the visitor
     // from a success, or it would reveal which addresses exist.
@@ -124,8 +145,15 @@ export async function resendConfirmation(_prev: FormState, formData: FormData): 
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
+  const wait = captchaProblem(formData, captchaOn());
+  if (wait) return { error: wait };
+
   const supabase = await createClient();
-  const { error } = await supabase.auth.resend({ type: "signup", email: parsed.data.email });
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    options: captchaOptions(formData, captchaOn()),
+  });
   if (error) console.error("[auth] resend confirmation failed:", error.code ?? error.status);
   return { notice: "If that account still needs confirming, we've sent a new link." };
 }

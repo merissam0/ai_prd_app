@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { requestPasswordReset } from "@/app/auth-actions";
+import { CaptchaField } from "@/components/captcha-field";
 import { SubmitButton } from "@/components/submit-button";
 import type { FormState } from "@/lib/schemas";
 import { ui } from "@/lib/ui";
@@ -25,6 +26,7 @@ export function ForgotPasswordForm({ linkInvalid }: { linkInvalid: boolean }) {
           Email
           <input name="email" type="email" autoComplete="email" required defaultValue={state.values?.email} className={input} />
         </label>
+        <CaptchaField resetKey={state} />
         {state.error && (
           <p role="alert" className="text-sm text-danger-text">
             {state.error}
