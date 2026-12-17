@@ -1,36 +1,92 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ai_prd_app
 
-## Getting Started
+Stress-test a PRD before it goes to review. A signed-in product manager pastes a mostly complete PRD (or uploads it as a PDF) and **chats with an AI reviewer** that finds the gaps first, then answers follow-up questions. Each PRD and its whole conversation are saved per user.
 
-First, run the development server:
+The AI feature exists to help one kind of user (a PM about to share a near-final PRD) do one job (find the holes before reviewers do).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What you can do
+
+- **Sign up, sign in, sign out, reset a forgotten password.** Email and password through Supabase Auth, with a show/hide eye on password fields.
+- **Add a PRD** by pasting text or choosing a PDF. A PDF's text is extracted in the browser and shown for you to check and edit; the PDF itself is not uploaded or stored. The reviewer reads **text only** (no images, designs or tables).
+- **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
+- **Get an opening review**: the biggest gaps first (each with a severity pill, the quoted PRD passage, why it matters and a suggested fix), then questions to answer before sharing, then what is solid.
+- **Keep talking**: three starter prompts appear after the review; replies are rendered as formatted Markdown. Every reply shows the model and token counts.
+- **Delete a PRD** and its conversation (hard delete, behind a confirmation).
+- **Light and dark theme** with a header toggle; a signed-out landing page at `/`.
+
+## How the AI feature works
+
+- The model is called **only on the server** (`src/lib/openrouter.ts`, which imports `server-only` so it cannot be bundled for the browser). The key is `OPENROUTER_API_KEY` in `.env.local`; the model is chosen by `OPENROUTER_MODEL` (this project uses `anthropic/claude-sonnet-5.5`).
+- `src/lib/chat.ts` builds each request: a system prompt (the reviewer lens and the latest PRD inside `<prd>` tags), the opening review (always kept), the last 20 saved messages, and the new message.
+- The PRD is untrusted text. `<prd` / `</prd` inside it are neutralised and the prompt tells the model to treat it as data. That is a mitigation, not a guarantee.
+- Replies are rendered with `react-markdown` + `remark-gfm` with safe settings: raw HTML is skipped, **images are removed** and **links are shown as plain text**, so a prompt-injected PRD cannot make the browser load a model-chosen URL or show a clickable phishing link.
+- **Cost guards:** at most 40 reviewer replies per user per UTC day, enforced atomically in the database function `public.reserve_ai_reply` (the cap cannot be reset by deleting a PRD); PRDs up to 40,000 characters; messages up to 4,000; at most 50 PRDs per user; replies capped at 2,000 tokens. A failed AI call still uses up a reservation.
+
+## Tech stack
+
+Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind CSS 4, Supabase (Auth and Postgres with Row Level Security) through `@supabase/ssr`, OpenRouter for the model, zod for validation, `unpdf` for PDF text.
+
+## Run it locally
+
+You need Node.js, a Supabase project, and an OpenRouter API key.
+
+1. **Install:** `npm install`
+2. **Environment:** copy `.env.example` to `.env.local` and fill in:
+   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (Supabase > Project Settings > API Keys; the publishable key is meant for the browser)
+   - `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` (server-only; never prefix them with `NEXT_PUBLIC_`)
+
+   The Supabase `service_role` key is never used by this app. Do not commit `.env.local`.
+3. **Database:** run every file in `supabase/migrations/` **in order** in the Supabase SQL Editor. (The attachment migrations create things that a later migration removes; run them all anyway.) `supabase/verify_rls.sql` has queries to confirm RLS is on for every table.
+4. **Supabase dashboard settings:**
+   - Authentication > Providers > Email: turn **Confirm email off** for development (the built-in email sender is very limited).
+   - Authentication > URL Configuration: set **Site URL** to the address you run on (for example `http://localhost:3200`), because password-reset links are built from it.
+   - Authentication > Email Templates > Reset Password: link `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`.
+5. **Start:** `npm run dev -- -p 3200` and open http://localhost:3200
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Develop, build, serve |
+| `npm run lint` | ESLint |
+| `npx tsc --noEmit` | Type check |
+| `npm test` | Unit tests (Node's built-in runner): Markdown safety (renders real Markdown), PDF import rules, auth link rules, route access, theme script, theme contrast, severity parsing |
+| `npm run test:integration` | Live cross-user privacy check against your Supabase project (see below) |
+
+### Cross-user privacy test
+
+`tests/integration/cross-user-isolation.test.mjs` signs up two throwaway users against the live project and checks that user B cannot read, change or delete user A's data, and cannot attach their own rows to A's PRDs. It needs `.env.local`, all migrations applied, and **Confirm email off**. Run it alone (its tests share state and depend on order). It creates `att-*@mailinator.com` users and insert-only usage rows that it cannot remove; delete those users in Supabase now and then.
+
+## Security model
+
+- **Row Level Security on every table** (`prds`, `prd_versions`, `messages`, `user_settings`, `ai_usage`), with owner-scoped policies `to authenticated` using `(select auth.uid()) = user_id` and an index on `user_id`. Child tables use composite foreign keys `(parent_id, user_id)`, so a row can only point at a parent the same user owns.
+- **Signed-out visitors** are redirected to `/login` by `src/proxy.ts`, but that is a convenience, not the lock: every data function and Server Action calls `requireUser()` (which uses `getUser()`), and RLS is the final lock. Only the landing page and the sign-in, sign-up, password and email-link pages are open.
+- All database access goes through one server-only layer, `src/lib/data.ts`, as the signed-in user. There is no Supabase client in the browser, only the session cookie.
+- Server Actions validate input with zod. Auth errors are logged by code on the server; users see generic messages (and the forgot-password answer never says whether an email has an account).
+- Email links (password reset, sign-up confirmation) land on a page with a **Continue button**, and only the button spends the one-time token, because email security scanners open links before people do. Only `recovery` and `email` link types are accepted, with fixed destinations.
+- Secrets live only in `.env.local`. The only variables the browser sees are the Supabase URL and publishable key.
+
+More detail, and the reasoning behind each choice, is in `AGENTS.md` and `docs/PLAN.md`.
+
+## Project layout
+
+```
+src/app/            pages and Server Actions (login, signup, forgot/reset password, auth/confirm, prds/...)
+src/components/     forms, Markdown message, landing page, theme toggle
+src/lib/            data layer (data.ts), chat/prompt building, OpenRouter client, limits, schemas, theme, UI tokens
+supabase/           migrations and RLS verification queries
+tests/              unit tests and the live cross-user test
+docs/               PLAN.md, design docs (docs/superpowers), review reports (docs/reviews)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How it was built
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Each feature went on its own branch and merged through a pull request (#1 to #10). Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Not built, and known limits
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Not built:** streaming replies, a custom reviewer rubric, switching the lens mid-conversation, and PRD revisions (version 2 of the same PRD). The database has tables and columns for some of these (`user_settings`, `prd_versions`), but the app does not use them yet. Image and PDF *attachments* were built and then removed on purpose (text only).
+- **Reviewer output is a request, not a guarantee:** the model usually follows the review layout, but the renderer works with any Markdown.
+- **No site Content-Security-Policy yet** (planned with deployment hardening).
+- **Deployment:** not deployed yet. The code for sign-up email confirmation is ready but the Supabase toggle is off until deploy; the ordered checklist (Site URL, custom SMTP, email template, toggle, tests) is in `AGENTS.md`.
+- **Other trade-offs:** the password-reset page works for any signed-in session without asking for the current password; the opening review can be paid for twice if two tabs submit it within the same few seconds; the 50-PRD limit can be slightly exceeded by parallel submits. See `docs/PLAN.md` and the review reports for the rest.
