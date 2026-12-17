@@ -73,6 +73,23 @@ async function refused(res, statuses, code) {
 }
 
 const RLS = "42501";
+
+/**
+ * A write that must change nothing. Two outcomes count, and which one you get depends on the project: no
+ * privilege at all for the role (403, 42501: the explicit-grants migration) or privilege but no matching row
+ * policy (200 with an empty list: a project that still has the old broad default grants). Either way the
+ * caller must then check that the row survived, so a wrongly allowed write cannot pass as "no effect".
+ */
+async function noEffect(res) {
+  const body = await res.json().catch(() => null);
+  if (res.status === 200) {
+    assert.ok(Array.isArray(body), `expected a list, got ${JSON.stringify(body)}`);
+    assert.equal(body.length, 0, `write changed rows: ${JSON.stringify(body)}`);
+  } else {
+    assert.equal(res.status, 403, `expected 200 (no rows) or 403, got ${res.status}: ${JSON.stringify(body)}`);
+    assert.equal(body?.code, RLS, `expected error code ${RLS}, got ${JSON.stringify(body)}`);
+  }
+}
 const FK = "23503";
 
 let A, B, prdA, versionA, messageA, prdB, versionB, startDay;
@@ -257,15 +274,15 @@ test("B cannot update or delete A's rows, and they are still intact afterwards",
 // ---- immutability and usage, as the owner ----
 
 test("A cannot edit versions or messages once saved (no update policy)", async () => {
-  assert.equal((await list(await rest(A, `prd_versions?id=eq.${versionA}`, { method: "PATCH", body: json({ content: "rewritten" }) }))).length, 0);
-  assert.equal((await list(await rest(A, `messages?id=eq.${messageA}`, { method: "PATCH", body: json({ content: "rewritten" }) }))).length, 0);
+  await noEffect(await rest(A, `prd_versions?id=eq.${versionA}`, { method: "PATCH", body: json({ content: "rewritten" }) }));
+  await noEffect(await rest(A, `messages?id=eq.${messageA}`, { method: "PATCH", body: json({ content: "rewritten" }) }));
   assert.equal((await list(await rest(A, `prd_versions?id=eq.${versionA}`)))[0]?.content, "A's secret text");
   assert.equal((await list(await rest(A, `messages?id=eq.${messageA}`)))[0]?.content, "A's secret review");
 });
 
 test("A cannot erase or edit their own usage (insert-only table), so deleting a PRD cannot reset the daily cap", async () => {
-  assert.equal((await list(await rest(A, `ai_usage?user_id=eq.${A.id}`, { method: "DELETE" }))).length, 0);
-  assert.equal((await list(await rest(A, `ai_usage?user_id=eq.${A.id}`, { method: "PATCH", body: json({ model: "edited" }) }))).length, 0);
+  await noEffect(await rest(A, `ai_usage?user_id=eq.${A.id}`, { method: "DELETE" }));
+  await noEffect(await rest(A, `ai_usage?user_id=eq.${A.id}`, { method: "PATCH", body: json({ model: "edited" }) }));
   const usage = await list(await rest(A, "ai_usage"));
   assert.equal(usage.length, 1, "usage row survived");
   assert.equal(usage[0].model, "iso-test");

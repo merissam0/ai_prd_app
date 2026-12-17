@@ -37,7 +37,7 @@ You need Node.js, a Supabase project, and an OpenRouter API key.
    - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is optional (a public Cloudflare Turnstile site key); leave it unset locally and the sign-in/sign-up CAPTCHA is simply not shown
 
    The Supabase `service_role` key is never used by this app. Do not commit `.env.local`.
-3. **Database:** run every file in `supabase/migrations/` **in order** in the Supabase SQL Editor. (The attachment migrations create things that a later migration removes; run them all anyway.) `supabase/verify_rls.sql` has queries to confirm RLS is on for every table.
+3. **Database:** run the migrations in `supabase/migrations/` **in order** in the Supabase SQL Editor. A fresh project needs only these five: `20261215000000_init`, `20261215010000_ai_usage`, `20261215020000_reserve_ai_reply`, `20261219000000_db_limits`, `20261220000000_explicit_grants`. The four attachment migrations (`20261216…` to `20261218…`) create things that the last of them removes again, so skip them on a new project (an existing project already ran them). `supabase/verify_rls.sql` has queries to confirm RLS is on for every table.
 4. **Supabase dashboard settings:**
    - Authentication > Providers > Email: turn **Confirm email off** for development (the built-in email sender is very limited).
    - Authentication > URL Configuration: set **Site URL** to the address you run on (for example `http://localhost:3200`), because password-reset links are built from it.
