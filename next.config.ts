@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { buildCsp, CSP_HEADER_NAME } from "./src/lib/csp";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -12,6 +13,8 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Report-Only for now: see src/lib/csp.ts.
+          { key: CSP_HEADER_NAME, value: buildCsp({ isDev: process.env.NODE_ENV === "development" }) },
         ],
       },
     ];
