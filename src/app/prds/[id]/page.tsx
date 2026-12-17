@@ -15,7 +15,7 @@ const REVIEW_NOTICES: Record<string, string> = {
 };
 
 // The reviewer call runs inside this page's Server Actions; give it room (Next.js docs: set maxDuration on the page).
-export const maxDuration = 60;
+export const maxDuration = 60; // keep equal to MAX_FUNCTION_SECONDS in src/lib/limits.ts
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
   return (

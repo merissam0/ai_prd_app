@@ -117,7 +117,8 @@ after(async () => {
   // Deleting a PRD cascades to its versions and messages. Each cleanup is checked, so a silent failure shows up.
   if (A && prdA) assert.equal((await list(await rest(A, `prds?id=eq.${prdA}`, { method: "DELETE" }))).length, 1, "A's PRD deleted");
   if (A) await list(await rest(A, `user_settings?user_id=eq.${A.id}`, { method: "DELETE" }));
-  if (B && prdB) assert.equal((await list(await rest(B, `prds?id=eq.${prdB}`, { method: "DELETE" }))).length, 1, "B's PRD deleted");
+  // B may own up to 50 PRDs after the limit test below, so delete all of B's by owner.
+  if (B && prdB) assert.ok((await list(await rest(B, `prds?user_id=eq.${B.id}`, { method: "DELETE" }))).length >= 1, "B's PRDs deleted");
 });
 
 // ---- positive controls: the data exists and its owner can read and change it ----
@@ -298,4 +299,27 @@ test("the daily cap holds under parallel requests", async () => {
   // B's allowance is unaffected by A's usage.
   const b = await rest(B, "rpc/reserve_ai_reply", { method: "POST", body: json({ reply_model: "iso-test" }) });
   assert.equal(await b.json(), true);
+});
+
+// ---- limits that must hold even when the app is bypassed (direct API calls with the user's own token) ----
+// These need migration 20261219000000_db_limits.sql.
+
+test("a user message over 4,000 characters is refused by the database, an assistant reply that long is not", async () => {
+  const long = "x".repeat(4001);
+  await refused(await rest(B, "messages", { method: "POST", body: json({ prd_id: prdB, version_id: versionB, role: "user", content: long }) }), [400], "23514");
+  const ok = await rest(B, "messages", { method: "POST", body: json({ prd_id: prdB, version_id: versionB, role: "assistant", persona: "cto", content: long }) });
+  assert.equal(ok.status, 201, "assistant replies may be longer than a user message");
+  const exact = await rest(B, "messages", { method: "POST", body: json({ prd_id: prdB, version_id: versionB, role: "user", content: "y".repeat(4000) }) });
+  assert.equal(exact.status, 201, "exactly 4,000 characters is allowed");
+});
+
+test("a user cannot hold more than 50 PRDs, even by calling the API directly and in parallel", async () => {
+  const have = (await list(await rest(B, "prds?select=id"))).length;
+  const burst = 50 - have + 10; // 10 more than fit, sent at once
+  const results = await Promise.all(Array.from({ length: burst }, () => rest(B, "prds", { method: "POST", body: json({ title: "bulk" }) })));
+  const created = results.filter((r) => r.status === 201).length;
+  const refusedCount = results.filter((r) => r.status === 400).length;
+  assert.equal(created, 50 - have, "exactly the PRDs that fit were created");
+  assert.equal(refusedCount, 10, "the rest were refused with a 400");
+  assert.equal((await list(await rest(B, "prds?select=id"))).length, 50, "B holds exactly 50");
 });
