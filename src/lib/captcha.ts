@@ -15,6 +15,14 @@ export const CAPTCHA_FIELD = "cf-turnstile-response";
 /** Turnstile tokens are documented as at most 2048 characters. */
 const MAX_TOKEN_CHARS = 2048;
 
+/** Shown when Supabase itself rejects the token (misconfigured keys or hostname, an expired token). It says nothing about the account. */
+export const CAPTCHA_FAILED_MESSAGE = "The security check could not be verified. Please reload the page and try again.";
+
+/** Supabase's error code when the CAPTCHA token was refused. */
+export function isCaptchaFailure(code: string | undefined): boolean {
+  return code === "captcha_failed";
+}
+
 const WAIT_MESSAGE = "Please wait for the security check to finish, then try again.";
 
 function tokenFrom(formData: FormData): string | null {

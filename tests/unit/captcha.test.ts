@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { captchaOptions, captchaProblem, CAPTCHA_FIELD } from "../../src/lib/captcha.ts";
+import { captchaOptions, captchaProblem, isCaptchaFailure, CAPTCHA_FAILED_MESSAGE, CAPTCHA_FIELD } from "../../src/lib/captcha.ts";
 
 function form(fields: Record<string, string>) {
   const f = new FormData();
@@ -33,4 +33,16 @@ test("an oversized token is rejected before it is sent anywhere (Turnstile token
   const f = form({ [CAPTCHA_FIELD]: "a".repeat(2049) });
   assert.match(captchaProblem(f, true) ?? "", /security check/i);
   assert.deepEqual(captchaOptions(f, true), {});
+});
+
+test("Supabase's captcha_failed code is recognised, other codes are not", () => {
+  assert.equal(isCaptchaFailure("captcha_failed"), true);
+  assert.equal(isCaptchaFailure("invalid_credentials"), false);
+  assert.equal(isCaptchaFailure("over_email_send_rate_limit"), false);
+  assert.equal(isCaptchaFailure(undefined), false);
+});
+
+test("the failure message asks for a retry and never mentions passwords or accounts", () => {
+  assert.match(CAPTCHA_FAILED_MESSAGE, /try again/i);
+  assert.doesNotMatch(CAPTCHA_FAILED_MESSAGE, /password|account|email/i);
 });
