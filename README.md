@@ -93,6 +93,30 @@ Where each handed-in item lives:
 | README | this file: what it does, live URL, running locally and environment variables, limits |
 | Screenshot of the AI feature | not added yet |
 
+### Merged pull requests in the development repository
+
+Titles and dates come from the repository's merged pull requests (17 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports).
+
+| PR | Title | Merged | Review report |
+|---|---|---|---|
+| [#1](https://github.com/merissam0/ai_prd_app/pull/1) | feat: auth, PRD chat with OpenRouter, saved history (vertical slice) | 2026-12-15 | [1](docs/reviews/2026-12-15-pr1-ai-code-review.md), [2](docs/reviews/2026-12-15-pr1-ai-code-review-2.md), [3](docs/reviews/2026-12-15-pr1-ai-code-review-3.md) |
+| [#2](https://github.com/merissam0/ai_prd_app/pull/2) | fix: address ai-code-reviewer findings from PR 1 (atomic cap, guards, docs) | 2026-12-16 | none recorded |
+| [#3](https://github.com/merissam0/ai_prd_app/pull/3) | feat: image attachments | 2026-12-16 | [report](docs/reviews/2026-12-16-pr3-image-attachments-review.md) |
+| [#4](https://github.com/merissam0/ai_prd_app/pull/4) | feat: PDF attachments | 2026-12-16 | [report](docs/reviews/2026-12-16-pr4-pdf-attachments-review.md) |
+| [#5](https://github.com/merissam0/ai_prd_app/pull/5) | feat: upload a PDF as the PRD (text only) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr5-pdf-as-prd-review.md) |
+| [#6](https://github.com/merissam0/ai_prd_app/pull/6) | chore: remove image and PDF attachments (text only) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr6-remove-attachments-review.md) |
+| [#7](https://github.com/merissam0/ai_prd_app/pull/7) | test: cross-user privacy check (bonus) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr7-cross-user-isolation-review.md) |
+| [#8](https://github.com/merissam0/ai_prd_app/pull/8) | feat: forgot password, show/hide password, sign-up email confirmation (toggle off) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr8-password-reset-review.md) |
+| [#9](https://github.com/merissam0/ai_prd_app/pull/9) | feat: conversational wording, Markdown-rendered replies, structured review, starter prompts | 2026-12-16 | [report](docs/reviews/2026-12-16-pr9-conversation-and-markdown-review.md) |
+| [#10](https://github.com/merissam0/ai_prd_app/pull/10) | feat: Modern SaaS redesign, light/dark toggle, landing page, severity pills | 2026-12-17 | [report](docs/reviews/2026-12-16-pr10-redesign-review.md) |
+| [#11](https://github.com/merissam0/ai_prd_app/pull/11) | docs: write the README | 2026-12-17 | none recorded |
+| [#12](https://github.com/merissam0/ai_prd_app/pull/12) | chore: deploy prep (security headers, maxDuration for the reviewer call) | 2026-12-17 | none recorded |
+| [#13](https://github.com/merissam0/ai_prd_app/pull/13) | fix: findings from the Supabase, Next.js and Vercel security scans | 2026-12-17 | [report](docs/reviews/2026-12-17-security-scans.md) |
+| [#14](https://github.com/merissam0/ai_prd_app/pull/14) | feat: Cloudflare Turnstile CAPTCHA on the auth forms | 2026-12-17 | [report](docs/reviews/2026-12-17-pr14-turnstile-review.md) |
+| [#15](https://github.com/merissam0/ai_prd_app/pull/15) | fix: explicit table privileges for the signed-in role; go-live lessons | 2026-12-17 | [report](docs/reviews/2026-12-17-pr15-explicit-grants-review.md) |
+| [#16](https://github.com/merissam0/ai_prd_app/pull/16) | docs: README states the unverified-email and reset-email limits of the production setup | 2026-12-17 | none recorded |
+| [#17](https://github.com/merissam0/ai_prd_app/pull/17) | feat: Content-Security-Policy in Report-Only mode | 2026-12-17 | [report](docs/reviews/2026-12-17-pr17-csp-report-only-review.md) |
+
 Optional tasks done: **model shown per reply** (each reply shows its model and token counts when they were recorded) and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a remaining-replies indicator in the UI (the daily cap itself is enforced in the database), Playwright tests, RAG. Image and PDF attachments were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
