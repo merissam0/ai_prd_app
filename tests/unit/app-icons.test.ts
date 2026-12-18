@@ -35,3 +35,30 @@ test("favicon.ico is a real ICO file and not the Next.js default (15,086 bytes)"
   assert.equal(buf.readUInt16LE(2), 1, "ICO type");
   assert.ok(buf.length < 10_000, `favicon.ico is ${buf.length} bytes: the default Next.js icon is 15,086 bytes`);
 });
+
+/** Width and height from a PNG's IHDR chunk. */
+function pngSize(png: Buffer): [number, number] {
+  assert.equal(png.subarray(1, 4).toString("latin1"), "PNG", "not a PNG");
+  return [png.readUInt32BE(16), png.readUInt32BE(20)];
+}
+
+test("apple-icon.png is a 180 x 180 PNG", () => {
+  assert.deepEqual(pngSize(readFileSync(new URL("apple-icon.png", appDir))), [180, 180]);
+});
+
+test("every image inside favicon.ico is a PNG whose real size matches the size its entry declares (16, 32 and 48)", () => {
+  const ico = readFileSync(new URL("favicon.ico", appDir));
+  const count = ico.readUInt16LE(4);
+  assert.deepEqual(
+    Array.from({ length: count }, (_, i) => ico.readUInt8(6 + 16 * i)),
+    [16, 32, 48],
+  );
+  for (let i = 0; i < count; i++) {
+    const entry = 6 + 16 * i;
+    const declared = ico.readUInt8(entry);
+    const length = ico.readUInt32LE(entry + 8);
+    const offset = ico.readUInt32LE(entry + 12);
+    assert.ok(offset + length <= ico.length, `entry ${i} runs past the end of the file`);
+    assert.deepEqual(pngSize(ico.subarray(offset, offset + length)), [declared, declared]);
+  }
+});
