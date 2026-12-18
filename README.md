@@ -1,4 +1,4 @@
-# ai_prd_app
+# PRD Helper (ai_prd_app)
 
 Stress-test a PRD before it goes to review. A signed-in product manager pastes a mostly complete PRD (or uploads it as a PDF) and **chats with an AI reviewer** that finds the gaps first, then answers follow-up questions. Each PRD and its whole conversation are saved per user.
 

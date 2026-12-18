@@ -16,7 +16,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-# ai_prd_app
+# PRD Helper (ai_prd_app)
 
 A signed-in product manager pastes a mostly complete PRD and **chats with an AI reviewer** to find gaps before it goes to review. The reviewer opens with a first-pass critique (biggest gaps first, then open questions) and answers follow-ups. The AI feature exists to help one kind of user (a PM about to share a near-final PRD) do one job (stress-test it).
 
@@ -69,6 +69,7 @@ Next.js 16 (App Router, Cache Components on), TypeScript, Tailwind, Supabase (Au
 
 - "Modern SaaS" look (cool whites, indigo-violet accent, rounded cards), chosen by the user from three mockups. Colours are semantic tokens in `src/app/globals.css` (`bg-surface`, `text-muted`, `border-line`, `bg-accent-soft`, `text-danger-text`...); shared class strings (buttons, input, card, pill, chip) are in `src/lib/ui.ts`. Do not add raw `zinc`/`red` colours or per-component `dark:` colour pairs: change the tokens.
 - Light/dark: `<html data-theme>` is set before first paint by `THEME_SCRIPT` (`src/lib/theme.ts`, a fixed string, unit tested: saved choice, else OS setting, else light if storage is blocked); the header toggle (`theme-toggle.tsx`) flips it and saves it in `localStorage`. Tailwind's `dark:` variant follows `data-theme` (`@custom-variant` in `globals.css`). `tests/unit/theme-contrast.test.ts` reads the real CSS and fails if any text/background pair is under 4.5:1 contrast in either theme (it caught a dark-mode button at 4.47:1). Keep every token a 6-digit hex.
+- App name and icon: the product is called **PRD Helper** (repo, npm package and Vercel project keep the name `ai_prd_app` / `ai-prd-app`). Icons are static files in `src/app/` (`favicon.ico`, `icon.svg`, `apple-icon.png`: the indigo-violet gradient square with a white check, same colours as `--accent` / `--accent-end`). Keep them static with an extension: a code-generated `icon.tsx` lives at `/icon`, which `src/proxy.ts` would redirect to `/login` for signed-out visitors, so the sign-in page would lose its icon (`tests/unit/app-icons.test.ts` guards this). The files were made from `icon.svg` with `sharp` (a Next dependency); regenerate all three together if the design changes.
 - Signed-out landing page: `/` shows `src/components/landing.tsx` to visitors and the PRD list to signed-in users (`routeAccess` allows `/` for everyone; the list itself still calls `requireUser()`).
 - Gap headings "N. Title (Severity: High|Medium|Low)" in a review become a coloured pill (`splitSeverity` in `src/lib/severity.ts`, unit tested; anything else renders as a plain heading).
 - `THEME_SCRIPT` is an inline script in `<head>`; the CSP allows inline scripts (see "Content-Security-Policy"), so it needs no nonce.

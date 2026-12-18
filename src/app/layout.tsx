@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ai_prd_app: stress-test your PRD",
+  title: "PRD Helper: stress-test your PRD",
   description: "Paste a near-final PRD and talk it through with an AI reviewer before it goes to review.",
 };
 
@@ -38,8 +38,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="border-b border-line bg-surface/80 backdrop-blur">
           <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4">
             <Link href="/" className="flex items-center gap-2 font-bold tracking-tight text-accent-text">
-              <span aria-hidden="true" className="h-5 w-5 rounded-md bg-gradient-to-br from-accent to-accent-end" />
-              ai_prd_app
+              <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-accent to-accent-end">
+                <svg viewBox="0 0 24 24" className="h-3 w-3 text-on-accent" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              PRD Helper
             </Link>
             <div className="flex items-center gap-3">
               {/* Reads the session, so it streams in behind a Suspense boundary. */}
