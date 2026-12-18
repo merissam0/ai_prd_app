@@ -82,7 +82,7 @@ docs/               PLAN.md, design docs (docs/superpowers), review reports (doc
 
 ## How it was built
 
-Each feature went on its own branch and merged through a pull request (#1 to #10). Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
+Each feature went on its own branch and merged through a pull request (#1 to #10; the full list is longer, 17 merged PRs when this was written). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (private repository; the reviewer needs access to it). The development happened there, and this repository holds the same code and history. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
 ## Not built, and known limits
 
