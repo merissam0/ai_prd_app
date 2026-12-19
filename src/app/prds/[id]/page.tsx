@@ -7,6 +7,7 @@ import { MessageForm } from "@/components/message-form";
 import { OpeningReviewButton } from "@/components/opening-review-button";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
+import { formatModelName } from "@/lib/model-name";
 
 const REVIEW_NOTICES: Record<string, string> = {
   limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
@@ -106,7 +107,7 @@ async function Thread({
               )}
               {m.role === "assistant" && m.model && (
                 <p className="mt-2 text-xs text-muted">
-                  {m.model}
+                  <span title={m.model}>{formatModelName(m.model)}</span>
                   {m.prompt_tokens != null && m.completion_tokens != null
                     ? ` · ${m.prompt_tokens.toLocaleString()} in / ${m.completion_tokens.toLocaleString()} out tokens`
                     : ""}
