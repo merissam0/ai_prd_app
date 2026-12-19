@@ -4,19 +4,10 @@ import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
 import { MarkdownMessage } from "@/components/markdown-message";
 import { MessageForm } from "@/components/message-form";
-import { OpeningReviewButton } from "@/components/opening-review-button";
+import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
 import { formatModelName } from "@/lib/model-name";
-
-const REVIEW_NOTICES: Record<string, string> = {
-  limit: "Your PRD was saved, but today's AI reply limit is reached. Run the opening review tomorrow (UTC).",
-  unavailable: "Your PRD was saved, but the AI reviewer was unavailable. Run the opening review again below.",
-  credits: "Your PRD was saved, but the AI service is out of credits. Add credits to the OpenRouter account, then run the opening review below.",
-};
-
-// The reviewer call runs inside this page's Server Actions; give it room (Next.js docs: set maxDuration on the page).
-export const maxDuration = 60; // keep equal to MAX_FUNCTION_SECONDS in src/lib/limits.ts
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
   return (
@@ -41,11 +32,9 @@ async function Thread({
   if (!found) notFound();
   const { prd, version } = found;
 
-  const { review } = await searchParams;
-  // Own keys only: a plain-object lookup would turn ?review=__proto__ or ?review=constructor into a
-  // non-string value, which React cannot render.
-  const reviewNotice =
-    typeof review === "string" && Object.hasOwn(REVIEW_NOTICES, review) ? REVIEW_NOTICES[review] : undefined;
+  // ?start=1 is set by the new-PRD form: the review of a brand-new PRD begins by itself.
+  const { start } = await searchParams;
+  const autoStart = start === "1";
 
   return (
     <div className="space-y-6">
@@ -82,14 +71,7 @@ async function Thread({
 
       <div className="space-y-4">
         {messages.length === 0 ? (
-          <>
-            {reviewNotice && (
-              <p role="status" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-text">
-                {reviewNotice}
-              </p>
-            )}
-            <OpeningReviewButton prdId={prd.id} />
-          </>
+          <OpeningReview prdId={prd.id} autoStart={autoStart} />
         ) : (
           messages.map((m) => (
             <div
@@ -118,7 +100,11 @@ async function Thread({
         )}
       </div>
 
-      {messages.length > 0 && <MessageForm prdId={prd.id} showStarters={messages.length === 1 && messages[0].role === "assistant"} />}
+      {messages.length > 0 && <MessageForm
+          prdId={prd.id}
+          savedCount={messages.length}
+          showStarters={messages.length === 1 && messages[0].role === "assistant"}
+        />}
     </div>
   );
 }

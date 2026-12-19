@@ -14,8 +14,8 @@ export const MAX_PRDS_PER_USER = 50;
 export const CONTEXT_MESSAGES = 20;
 export const MAX_REPLY_TOKENS = 2_000;
 /**
- * The pages that run the reviewer (/prds/new, /prds/[id]) set `export const maxDuration = 60`; Next.js needs that as a
- * literal in the page file, so keep it equal to this. The model call must give up before the function is killed, or the
+ * The reply endpoint (src/app/api/prds/[id]/reply/route.ts) sets `export const maxDuration = 60`; Next.js needs that as a
+ * literal in the route file, so keep it equal to this. The model call must give up before the function is killed, or the
  * reply is billed and a daily reservation used, yet nothing is saved.
  */
 export const MAX_FUNCTION_SECONDS = 60;

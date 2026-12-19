@@ -1,0 +1,168 @@
+import { z } from "zod";
+import { getUserOrNull } from "@/lib/auth";
+import { ChatError, prepareReply, saveReply, type PreparedReply } from "@/lib/chat";
+import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
+import { AI_TIMEOUT_MS } from "@/lib/limits";
+import { configuredModel, OpenRouterError, streamCompletion } from "@/lib/openrouter";
+import { encodeReplyEvent, type ReplyErrorCode } from "@/lib/reply-events";
+import { isJsonRequest, originAllowed } from "@/lib/request-guard";
+import { messageSchema } from "@/lib/schemas";
+
+// The model call (streamed) must end before the function is killed. Next.js needs this as a literal here: keep it
+// equal to MAX_FUNCTION_SECONDS in src/lib/limits.ts, and AI_TIMEOUT_MS below it.
+export const maxDuration = 60;
+
+const UNAVAILABLE = "The AI reviewer is unavailable right now. Please try again.";
+const SAVE_FAILED = "The reply was written but could not be saved. Please try again.";
+
+function problem(status: number, code: string, message: string) {
+  return Response.json({ code, message }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function closeQuietly(controller: ReadableStreamDefaultController<Uint8Array>) {
+  try {
+    controller.close();
+  } catch {
+    // already closed because the client cancelled
+  }
+}
+
+const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as const;
+
+/**
+ * Streams the reviewer's reply for one PRD: the opening review (no body content) or a follow-up ({ content }).
+ * Every check and the daily-slot reservation happen BEFORE the stream starts, so each is an ordinary HTTP error.
+ * A reply is saved only if the model finishes normally (its stream ends with [DONE]); a mid-reply failure, a stream
+ * cut off early, or a client that leaves before the model has finished saves nothing.
+ */
+export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  // 0. Cross-site requests: Next.js checks Origin for Server Actions but not for Route Handlers.
+  const headers = request.headers;
+  if (!originAllowed(headers.get("origin"), headers.get("host"), headers.get("x-forwarded-host"))) {
+    return problem(403, "forbidden", "That request was not allowed.");
+  }
+  if (!isJsonRequest(headers.get("content-type"))) return problem(415, "invalid", "That request could not be read.");
+
+  // 1. Who is this? (A redirect would hand fetch() an HTML page, so no requireUser() here.)
+  if (!(await getUserOrNull())) return problem(401, "signin", "Please sign in again.");
+
+  // 2. Validate the input.
+  const { id } = await ctx.params;
+  if (!z.uuid().safeParse(id).success) return problem(404, "notfound", "That PRD could not be found.");
+  let body: unknown = {};
+  try {
+    const text = await request.text();
+    if (text.trim() !== "") body = JSON.parse(text);
+  } catch {
+    return problem(400, "invalid", "That request could not be read.");
+  }
+  const rawContent = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : undefined;
+  let userMessage: string | undefined;
+  if (rawContent !== undefined) {
+    const parsed = messageSchema.shape.content.safeParse(rawContent);
+    if (!parsed.success) return problem(400, "invalid", parsed.error.issues[0].message);
+    userMessage = parsed.data;
+  }
+
+  // 3. Everything that must hold before the model is called, ending with the atomic daily-slot reservation.
+  let prepared: PreparedReply;
+  try {
+    prepared = await prepareReply(id, userMessage);
+  } catch (err) {
+    if (err instanceof ChatError) return problem(STATUS_FOR_CHAT_ERROR[err.code], err.code, err.userMessage);
+    console.error("[reply] prepare failed:", err instanceof Error ? err.message : "unknown error");
+    return problem(500, "unavailable", "Something went wrong. Please try again.");
+  }
+
+  // 4. Start the model. The signal ends the call when the client leaves or after AI_TIMEOUT_MS.
+  const timeout = AbortSignal.timeout(AI_TIMEOUT_MS);
+  const signal = AbortSignal.any([request.signal, timeout]);
+  let events: Awaited<ReturnType<typeof streamCompletion>>;
+  try {
+    events = await streamCompletion(prepared.messages, signal);
+  } catch (err) {
+    console.error("[reply] LLM call failed:", err instanceof OpenRouterError ? `status ${err.status}` : "unknown error");
+    if (err instanceof OpenRouterError && classifyOpenRouterStatus(err.status) === "credits") {
+      return problem(402, "credits", CREDITS_MESSAGE);
+    }
+    return problem(502, "unavailable", UNAVAILABLE);
+  }
+
+  // 5. Stream it. One JSON event per line; see src/lib/reply-events.ts.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (line: string) => {
+        try {
+          controller.enqueue(encoder.encode(line));
+        } catch {
+          // The client has gone. Nothing to tell it; a reply that finishes normally is still saved below.
+        }
+      };
+      const fail = (code: ReplyErrorCode, message: string) => send(encodeReplyEvent({ t: "error", code, message }));
+
+      let text = "";
+      let model: string | null = null;
+      let promptTokens: number | null = null;
+      let completionTokens: number | null = null;
+      let failed = false;
+      let sawDone = false;
+      try {
+        for await (const event of events) {
+          if (event.type === "text") {
+            text += event.text;
+            send(encodeReplyEvent({ t: "delta", text: event.text }));
+          } else if (event.type === "model") {
+            model ??= event.model;
+          } else if (event.type === "usage") {
+            promptTokens = event.promptTokens;
+            completionTokens = event.completionTokens;
+          } else if (event.type === "error") {
+            failed = true;
+            break;
+          } else {
+            sawDone = true;
+            break;
+          }
+        }
+      } catch (err) {
+        failed = true;
+        // An abort (the client left, or the time limit) is expected; anything else is worth a log line.
+        if (!signal.aborted) console.error("[reply] stream failed:", err instanceof Error ? err.message : "unknown error");
+      }
+
+      // A stream that closed without [DONE] was cut off upstream: never save half a review as a finished one.
+      if (failed || !sawDone || text.trim() === "") {
+        // Nothing is saved: not a failed stream, not an empty reply, not a client that left mid-reply.
+        // The slot reserved in step 3 stays used, as for any failed call.
+        if (!request.signal.aborted) fail("unavailable", UNAVAILABLE);
+        closeQuietly(controller);
+        return;
+      }
+
+      // The model finished normally: the reply is paid for, so save it even if the client has just disconnected.
+      try {
+        const outcome = await saveReply(prepared, {
+          content: text.trim(),
+          model: model ?? configuredModel(),
+          promptTokens,
+          completionTokens,
+        });
+        // "discarded": another stream saved this PRD's opening review first. The page then shows that one.
+        if (outcome === "discarded") console.error("[reply] opening review discarded: one already existed");
+        send(encodeReplyEvent({ t: "done" }));
+      } catch (err) {
+        console.error("[reply] save failed:", err instanceof Error ? err.message : "unknown error");
+        fail("save_failed", SAVE_FAILED);
+      }
+      closeQuietly(controller);
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+    },
+  });
+}
