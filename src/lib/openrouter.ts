@@ -1,6 +1,6 @@
 import "server-only";
-import { z } from "zod";
-import { AI_TIMEOUT_MS, MAX_REPLY_TOKENS } from "@/lib/limits";
+import { createSseParser, type StreamEvent } from "@/lib/sse";
+import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
 /** An OpenRouter HTTP failure. Carries only the status: never headers, the key, or the PRD text. */
 export class OpenRouterError extends Error {
@@ -10,27 +10,6 @@ export class OpenRouterError extends Error {
 }
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
-
-const responseSchema = z.object({
-  model: z.string().optional(),
-  choices: z.array(z.object({ message: z.object({ content: z.string().nullable() }) })).min(1),
-  // Tolerant on purpose: the call is already billed, so odd or missing usage must not discard the reply.
-  usage: z
-    .object({ prompt_tokens: z.number().nullish(), completion_tokens: z.number().nullish() })
-    .nullish(),
-});
-
-/** Whole, non-negative token count, or null when the provider gave nothing usable. */
-function toTokenCount(n: number | null | undefined): number | null {
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
-}
-
-export type Completion = {
-  content: string;
-  model: string;
-  promptTokens: number | null;
-  completionTokens: number | null;
-};
 
 /**
  * Calls OpenRouter. Server-only: the API key never reaches the browser, and this module
@@ -42,7 +21,13 @@ export function configuredModel(): string {
   return model;
 }
 
-export async function chatCompletion(messages: ChatMessage[]): Promise<Completion> {
+/**
+ * Starts a streamed completion. Throws OpenRouterError (status only) BEFORE returning when OpenRouter refuses the
+ * request, so the caller can still answer with a proper HTTP status. Once it returns, the events arrive as the model
+ * writes: text pieces, the model name, the usage counts, and finally "done" (or "error" if the model failed midway).
+ * `signal` aborts the request: for Anthropic models OpenRouter then stops generating and billing.
+ */
+export async function streamCompletion(messages: ChatMessage[], signal: AbortSignal): Promise<AsyncIterable<StreamEvent>> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error("Missing OPENROUTER_API_KEY");
   const model = configuredModel();
@@ -53,12 +38,8 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<Completio
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({
-      model,
-      messages,
-      max_tokens: MAX_REPLY_TOKENS,
-    }),
-    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    body: JSON.stringify({ model, messages, max_tokens: MAX_REPLY_TOKENS, stream: true }),
+    signal,
     cache: "no-store",
   });
 
@@ -66,15 +47,25 @@ export async function chatCompletion(messages: ChatMessage[]): Promise<Completio
     // Log status only. Never log headers, the key, or the PRD text.
     throw new OpenRouterError(res.status);
   }
+  if (!res.body) throw new Error("OpenRouter returned no response body");
+  return readEvents(res.body);
+}
 
-  const parsed = responseSchema.parse(await res.json());
-  const content = parsed.choices[0].message.content?.trim();
-  if (!content) throw new Error("OpenRouter returned an empty reply");
-
-  return {
-    content,
-    model: parsed.model ?? model,
-    promptTokens: toTokenCount(parsed.usage?.prompt_tokens),
-    completionTokens: toTokenCount(parsed.usage?.completion_tokens),
-  };
+async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
+  const reader = body.getReader();
+  // stream: true keeps a character that is split across two network chunks (an emoji, an accent) in one piece.
+  const decoder = new TextDecoder();
+  const parser = createSseParser();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      yield* parser.push(decoder.decode(value, { stream: true }));
+    }
+    yield* parser.push(decoder.decode());
+    yield* parser.end();
+  } finally {
+    // If the consumer stopped early, this also tells OpenRouter we are no longer listening.
+    await reader.cancel().catch(() => {});
+  }
 }

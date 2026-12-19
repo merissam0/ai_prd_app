@@ -17,3 +17,15 @@ export const requireUser = cache(async () => {
   }
   return { supabase, user: data.user };
 });
+
+/**
+ * Who is this, or nobody? Unlike requireUser() it never redirects: a streaming endpoint is called with fetch(), and a
+ * redirect would hand the browser an HTML page instead of an error it can show. getUser() asks the Auth server, so a
+ * forged or revoked session is "nobody" (the proxy only checks the cookie's signature).
+ */
+export async function getUserOrNull(): Promise<{ id: string } | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) return null;
+  return { id: data.user.id };
+}
