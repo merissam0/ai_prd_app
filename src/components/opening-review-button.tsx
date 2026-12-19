@@ -1,25 +1,52 @@
 "use client";
 
-import { useActionState } from "react";
-import { requestOpeningReviewAction } from "@/app/prds/actions";
-import { SubmitButton } from "@/components/submit-button";
-import type { FormState } from "@/lib/schemas";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { StreamingReply } from "@/components/reply-stream";
+import { useReplyStream } from "@/components/use-reply-stream";
+import { ui } from "@/lib/ui";
 
-/** Shown when a PRD has no messages yet (for example, the first review failed). */
-export function OpeningReviewButton({ prdId }: { prdId: string }) {
-  const [state, action] = useActionState<FormState, FormData>(
-    () => requestOpeningReviewAction(prdId),
-    {},
-  );
+/**
+ * The opening review of a PRD with no messages yet. With `autoStart` (a PRD that was just created) the review begins
+ * by itself and is written onto the page as the model produces it; otherwise a button starts it (for example after
+ * the first review failed). Either way it is the same request, with the same checks, on the server.
+ */
+export function OpeningReview({ prdId, autoStart }: { prdId: string; autoStart: boolean }) {
+  const router = useRouter();
+  const { state, start } = useReplyStream(prdId);
+
+  // Wait one tick before starting: in development React mounts, unmounts and remounts every component once, and
+  // that would otherwise send (and pay for) two requests.
+  useEffect(() => {
+    if (!autoStart) return;
+    const timer = setTimeout(() => void start(), 0);
+    return () => clearTimeout(timer);
+  }, [autoStart, start]);
+
+  // Finished (or already existed): show the saved review and take ?start=1 out of the address.
+  const finished = state.status === "done" || (state.status === "error" && state.code === "exists");
+  useEffect(() => {
+    if (!finished) return;
+    router.replace(`/prds/${prdId}`);
+    router.refresh();
+  }, [finished, prdId, router]);
+
+  const busy = state.status === "waiting" || state.status === "streaming";
   return (
-    <form action={action} className="space-y-2">
-      <p className="text-sm text-muted">No review yet.</p>
-      {state.error && (
-        <p role="alert" className="text-sm text-danger-text">
-          {state.error}
+    <div className="space-y-3">
+      <StreamingReply state={state} />
+      {state.status === "error" && state.code !== "exists" && (
+        <p role="alert" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-text">
+          {state.message}
         </p>
       )}
-      <SubmitButton pendingText="Reviewing…">Run opening review</SubmitButton>
-    </form>
+      {state.status === "idle" && !autoStart && <p className="text-sm text-muted">No review yet.</p>}
+      {(state.status === "idle" || state.status === "error") && (
+        <button type="button" onClick={() => void start()} className={ui.btn}>
+          {state.status === "error" || autoStart ? "Try the review again" : "Run opening review"}
+        </button>
+      )}
+      {busy && <p className="text-xs text-muted">The review is being written. Keep this page open.</p>}
+    </div>
   );
 }

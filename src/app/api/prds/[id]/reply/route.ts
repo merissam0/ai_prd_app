@@ -18,7 +18,7 @@ function problem(status: number, code: string, message: string) {
   return Response.json({ code, message }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429, credits: 402, unavailable: 502 } as const;
+const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as const;
 
 /**
  * Streams the reviewer's reply for one PRD: the opening review (no body content) or a follow-up ({ content }).

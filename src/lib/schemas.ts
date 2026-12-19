@@ -54,6 +54,4 @@ export type FormState = {
   values?: Record<string, string>;
   /** Set when the visitor can ask for the confirmation email again. */
   canResend?: boolean;
-  /** Why a review could not run, so the browser can show the right notice after a redirect. */
-  reviewCode?: "limit" | "credits" | "unavailable";
 };

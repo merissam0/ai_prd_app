@@ -7,7 +7,7 @@ import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply
 import type { Persona } from "@/lib/schemas";
 
 /** `code` lets callers answer with the right status and message. */
-export type ChatErrorCode = "notfound" | "limit" | "unavailable" | "exists" | "credits";
+export type ChatErrorCode = "notfound" | "limit" | "exists";
 
 export class ChatError extends Error {
   constructor(
