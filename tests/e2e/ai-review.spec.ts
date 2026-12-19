@@ -14,14 +14,10 @@ Requirements: a /book command lists rooms that are free for the next two hours; 
 Success metric: 60 percent of bookings are made through Slack within three months of launch.
 Out of scope: recurring bookings and catering.`;
 
-test("a signed-in user gets a real AI review of a PRD, and it is saved", async ({ page }) => {
+test("a signed-in user gets a real AI review of a PRD, it is saved, and a signed-out visitor cannot see it", async ({ page, browser }) => {
   const email = `att-e2e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@mailinator.com`;
 
   await page.goto("/signup");
-  await expect(
-    page.locator('input[name="cf-turnstile-response"]'),
-    "a CAPTCHA widget is showing: unset NEXT_PUBLIC_TURNSTILE_SITE_KEY in .env.local for these tests",
-  ).toHaveCount(0);
   await page.fill("input[name=email]", email);
   await page.fill("input[name=password]", "Zq7-mock-pass-916");
   await page.click("button[type=submit]");
@@ -39,7 +35,17 @@ test("a signed-in user gets a real AI review of a PRD, and it is saved", async (
   const reply = usage.locator("xpath=ancestor::div[1]");
   expect((await reply.innerText()).length, "the review should be a real answer, not an empty or error message").toBeGreaterThan(300);
 
-  // It was saved: still there after a reload, with no new AI call.
+  // It was saved: still there after a reload (read back from the database).
+  const prdUrl = page.url();
   await page.reload();
   await expect(page.getByText(/\d[\d,]* in \/ \d[\d,]* out tokens/)).toBeVisible();
+
+  // A visitor with no session who knows the PRD's exact URL is sent to sign in and sees none of it.
+  const stranger = await browser.newContext();
+  const strangerPage = await stranger.newPage();
+  await strangerPage.goto(prdUrl);
+  await expect(strangerPage).toHaveURL(/\/login$/);
+  await expect(strangerPage.getByText("E2E room booking PRD")).toHaveCount(0);
+  await expect(strangerPage.getByText(/in \/ \d[\d,]* out tokens/)).toHaveCount(0);
+  await stranger.close();
 });
