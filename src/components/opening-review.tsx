@@ -19,9 +19,14 @@ export function OpeningReview({ prdId, autoStart }: { prdId: string; autoStart: 
   // that would otherwise send (and pay for) two requests.
   useEffect(() => {
     if (!autoStart) return;
-    const timer = setTimeout(() => void start(), 0);
+    const timer = setTimeout(() => {
+      // Take ?start=1 out of the address now, so a reload, back button or restored tab cannot start (and pay for)
+      // another review after a failure. The retry button is the only way to try again.
+      window.history.replaceState(null, "", `/prds/${prdId}`);
+      void start();
+    }, 0);
     return () => clearTimeout(timer);
-  }, [autoStart, start]);
+  }, [autoStart, prdId, start]);
 
   // Finished (or already existed): show the saved review and take ?start=1 out of the address.
   const finished = state.status === "done" || (state.status === "error" && state.code === "exists");

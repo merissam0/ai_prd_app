@@ -40,7 +40,7 @@ export function MessageForm({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const content = text.trim();
-    if (busy || content === "") return;
+    if (busy || done || content === "") return;
     countAtSend.current = savedCount;
     setSent(content);
     setText("");
@@ -90,8 +90,8 @@ export function MessageForm({
             {state.message}
           </p>
         )}
-        <button type="submit" disabled={busy} className={ui.btn}>
-          {busy ? "Thinking…" : "Send"}
+        <button type="submit" disabled={busy || done} className={ui.btn}>
+          {busy || done ? "Thinking…" : "Send"}
         </button>
       </form>
     </div>

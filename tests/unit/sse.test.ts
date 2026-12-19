@@ -87,3 +87,8 @@ test("several events in one push come out in order", () => {
     { type: "done" },
   ]);
 });
+
+test("a null error field is not an error", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.push(chunk({ error: null, choices: [{ delta: { content: "ok" } }] })), [{ type: "text", text: "ok" }]);
+});

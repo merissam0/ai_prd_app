@@ -37,7 +37,7 @@ function eventsFromJson(json: unknown): StreamEvent[] {
       completionTokens: toTokenCount(json.usage.completion_tokens),
     });
   }
-  if (json.error !== undefined || choice?.finish_reason === "error") events.push({ type: "error" });
+  if (json.error != null || choice?.finish_reason === "error") events.push({ type: "error" });
   return events;
 }
 

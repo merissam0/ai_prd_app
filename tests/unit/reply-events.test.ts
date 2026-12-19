@@ -6,7 +6,6 @@ const samples: ReplyEvent[] = [
   { t: "delta", text: "Hello" },
   { t: "done" },
   { t: "error", code: "unavailable", message: "The AI reviewer is unavailable right now. Please try again." },
-  { t: "error", code: "credits", message: "Out of credits." },
   { t: "error", code: "save_failed", message: "The reply was written but could not be saved." },
 ];
 

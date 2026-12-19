@@ -1,14 +1,14 @@
 // The events the reply endpoint sends to the browser: one JSON object per line (newline-delimited JSON).
 // Pure and import-free: the server encodes with it, the browser parses with it, and plain Node tests it.
 
-export type ReplyErrorCode = "unavailable" | "credits" | "save_failed";
+export type ReplyErrorCode = "unavailable" | "save_failed";
 
 export type ReplyEvent =
   | { t: "delta"; text: string }
   | { t: "done" }
   | { t: "error"; code: ReplyErrorCode; message: string };
 
-const ERROR_CODES: readonly string[] = ["unavailable", "credits", "save_failed"];
+const ERROR_CODES: readonly string[] = ["unavailable", "save_failed"];
 
 export function encodeReplyEvent(e: ReplyEvent): string {
   return JSON.stringify(e) + "\n"; // JSON escapes newlines inside text, so one event is always one line

@@ -19,12 +19,21 @@ function problem(status: number, code: string, message: string) {
   return Response.json({ code, message }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+function closeQuietly(controller: ReadableStreamDefaultController<Uint8Array>) {
+  try {
+    controller.close();
+  } catch {
+    // already closed because the client cancelled
+  }
+}
+
 const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as const;
 
 /**
  * Streams the reviewer's reply for one PRD: the opening review (no body content) or a follow-up ({ content }).
  * Every check and the daily-slot reservation happen BEFORE the stream starts, so each is an ordinary HTTP error.
- * A reply is saved only if the model finishes normally; a mid-reply failure or a client that leaves saves nothing.
+ * A reply is saved only if the model finishes normally (its stream ends with [DONE]); a mid-reply failure, a stream
+ * cut off early, or a client that leaves before the model has finished saves nothing.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
   // 0. Cross-site requests: Next.js checks Origin for Server Actions but not for Route Handlers.
@@ -97,6 +106,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       let promptTokens: number | null = null;
       let completionTokens: number | null = null;
       let failed = false;
+      let sawDone = false;
       try {
         for await (const event of events) {
           if (event.type === "text") {
@@ -111,7 +121,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
             failed = true;
             break;
           } else {
-            break; // "done"
+            sawDone = true;
+            break;
           }
         }
       } catch (err) {
@@ -120,28 +131,31 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         if (!signal.aborted) console.error("[reply] stream failed:", err instanceof Error ? err.message : "unknown error");
       }
 
-      if (failed || text.trim() === "") {
+      // A stream that closed without [DONE] was cut off upstream: never save half a review as a finished one.
+      if (failed || !sawDone || text.trim() === "") {
         // Nothing is saved: not a failed stream, not an empty reply, not a client that left mid-reply.
         // The slot reserved in step 3 stays used, as for any failed call.
         if (!request.signal.aborted) fail("unavailable", UNAVAILABLE);
-        controller.close();
+        closeQuietly(controller);
         return;
       }
 
       // The model finished normally: the reply is paid for, so save it even if the client has just disconnected.
       try {
-        await saveReply(prepared, {
+        const outcome = await saveReply(prepared, {
           content: text.trim(),
           model: model ?? configuredModel(),
           promptTokens,
           completionTokens,
         });
+        // "discarded": another stream saved this PRD's opening review first. The page then shows that one.
+        if (outcome === "discarded") console.error("[reply] opening review discarded: one already existed");
         send(encodeReplyEvent({ t: "done" }));
       } catch (err) {
         console.error("[reply] save failed:", err instanceof Error ? err.message : "unknown error");
         fail("save_failed", SAVE_FAILED);
       }
-      controller.close();
+      closeQuietly(controller);
     },
   });
 

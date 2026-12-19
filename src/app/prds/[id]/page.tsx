@@ -4,7 +4,7 @@ import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
 import { MarkdownMessage } from "@/components/markdown-message";
 import { MessageForm } from "@/components/message-form";
-import { OpeningReview } from "@/components/opening-review-button";
+import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
 import { formatModelName } from "@/lib/model-name";
