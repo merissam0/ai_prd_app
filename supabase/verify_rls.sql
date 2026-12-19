@@ -64,3 +64,23 @@ where table_schema = 'public' and grantee in ('authenticated', 'anon')
   and table_name in ('prds', 'prd_versions', 'messages', 'user_settings', 'ai_usage')
 group by grantee, table_name
 order by grantee, table_name;
+
+-- 10) After the "knowledge" migration (product documents): RLS must be on for all three tables (expect true, true, true),
+-- each with owner-scoped policies, and `anon` must have no privilege on them (expect zero rows from the second query).
+select relname, relrowsecurity from pg_class
+where relnamespace = 'public'::regnamespace and relname in ('knowledge_docs', 'knowledge_chunks', 'knowledge_upload_usage')
+order by relname;
+
+select grantee, table_name, string_agg(privilege_type, ', ' order by privilege_type) as privileges
+from information_schema.role_table_grants
+where table_schema = 'public' and table_name in ('knowledge_docs', 'knowledge_chunks', 'knowledge_upload_usage')
+  and grantee in ('anon', 'authenticated')
+group by grantee, table_name
+order by grantee, table_name;
+-- expected for authenticated: knowledge_docs and knowledge_chunks = DELETE, INSERT, SELECT; knowledge_upload_usage = INSERT, SELECT.
+
+-- 11) The search function must run as the caller (security_definer = false) and be executable by authenticated only
+-- (expect false, then anon false / authenticated true).
+select prosecdef as security_definer from pg_proc where proname = 'match_knowledge_chunks';
+select has_function_privilege('anon', 'public.match_knowledge_chunks(extensions.vector, integer)', 'execute')          as anon_can_execute,
+       has_function_privilege('authenticated', 'public.match_knowledge_chunks(extensions.vector, integer)', 'execute') as authenticated_can_execute;
