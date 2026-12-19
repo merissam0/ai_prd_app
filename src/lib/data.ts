@@ -216,6 +216,14 @@ export async function listKnowledgeDocs(): Promise<KnowledgeDoc[]> {
   return (data as Omit<KnowledgeDoc, "chunk_count">[]).map((d) => ({ ...d, chunk_count: perDoc.get(d.id) ?? 0 }));
 }
 
+/** How many documents the user has (cheap: a count, no rows). */
+export async function countKnowledgeDocs(): Promise<number> {
+  const { supabase } = await requireUser();
+  const { count, error } = await supabase.from("knowledge_docs").select("id", { count: "exact", head: true });
+  if (error) throw new Error(`countKnowledgeDocs failed: ${error.code}`);
+  return count ?? 0;
+}
+
 /** How many passages the user's library holds. Zero means no retrieval work (and no embedding call) is needed. */
 export async function countKnowledgeChunks(): Promise<number> {
   const { supabase } = await requireUser();

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
 import { MarkdownMessage } from "@/components/markdown-message";
+import { DocsNote } from "@/components/docs-note";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
@@ -62,6 +63,10 @@ async function Thread({
         </details>
       </div>
 
+      <Suspense fallback={null}>
+        <DocsNote />
+      </Suspense>
+
       <details className="rounded-2xl border border-line bg-surface">
         <summary className="cursor-pointer px-4 py-2 text-sm font-medium">Show PRD text</summary>
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-t border-line p-4 font-mono text-xs">
@@ -86,6 +91,11 @@ async function Thread({
                 <MarkdownMessage>{m.content}</MarkdownMessage>
               ) : (
                 <p className="whitespace-pre-wrap">{m.content}</p>
+              )}
+              {m.role === "assistant" && m.sources && m.sources.length > 0 && (
+                <p data-testid="sources" className="mt-2 text-xs text-muted">
+                  Documents consulted: {m.sources.join(", ")}
+                </p>
               )}
               {m.role === "assistant" && m.model && (
                 <p className="mt-2 text-xs text-muted">
