@@ -5,6 +5,7 @@ import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
 import { AI_TIMEOUT_MS } from "@/lib/limits";
 import { configuredModel, OpenRouterError, streamCompletion } from "@/lib/openrouter";
 import { encodeReplyEvent, type ReplyErrorCode } from "@/lib/reply-events";
+import { isJsonRequest, originAllowed } from "@/lib/request-guard";
 import { messageSchema } from "@/lib/schemas";
 
 // The model call (streamed) must end before the function is killed. Next.js needs this as a literal here: keep it
@@ -26,6 +27,13 @@ const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as cons
  * A reply is saved only if the model finishes normally; a mid-reply failure or a client that leaves saves nothing.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  // 0. Cross-site requests: Next.js checks Origin for Server Actions but not for Route Handlers.
+  const headers = request.headers;
+  if (!originAllowed(headers.get("origin"), headers.get("host"), headers.get("x-forwarded-host"))) {
+    return problem(403, "forbidden", "That request was not allowed.");
+  }
+  if (!isJsonRequest(headers.get("content-type"))) return problem(415, "invalid", "That request could not be read.");
+
   // 1. Who is this? (A redirect would hand fetch() an HTML page, so no requireUser() here.)
   if (!(await getUserOrNull())) return problem(401, "signin", "Please sign in again.");
 
