@@ -45,3 +45,9 @@ test("end() flushes a last line without a newline", () => {
   assert.deepEqual(p.push(JSON.stringify(samples[1])), []);
   assert.deepEqual(p.end(), [samples[1]]);
 });
+
+test("a notice event round-trips and one without a message is skipped", () => {
+  const e: ReplyEvent = { t: "notice", message: "Your product documents could not be used for this reply." };
+  assert.deepEqual(createReplyEventParser().push(encodeReplyEvent(e)), [e]);
+  assert.deepEqual(createReplyEventParser().push('{"t":"notice"}\n{"t":"notice","message":5}\n'), []);
+});

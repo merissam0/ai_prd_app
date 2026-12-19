@@ -19,6 +19,7 @@ export const MAX_REPLY_TOKENS = 2_000;
  * reply is billed and a daily reservation used, yet nothing is saved.
  */
 export const MAX_FUNCTION_SECONDS = 60;
+/** The model call must end within this many ms of the START of the request (retrieval, below, uses part of it). */
 export const AI_TIMEOUT_MS = 50_000;
 
 // --- Product documents (RAG). The SQL in supabase/migrations/20261221000000_knowledge.sql must carry the same numbers

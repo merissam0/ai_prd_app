@@ -5,6 +5,7 @@ export type ReplyErrorCode = "unavailable" | "save_failed";
 
 export type ReplyEvent =
   | { t: "delta"; text: string }
+  | { t: "notice"; message: string }
   | { t: "done" }
   | { t: "error"; code: ReplyErrorCode; message: string };
 
@@ -18,6 +19,7 @@ function toEvent(value: unknown): ReplyEvent | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;
   if (v.t === "delta" && typeof v.text === "string") return { t: "delta", text: v.text };
+  if (v.t === "notice" && typeof v.message === "string") return { t: "notice", message: v.message };
   if (v.t === "done") return { t: "done" };
   if (v.t === "error" && typeof v.code === "string" && ERROR_CODES.includes(v.code) && typeof v.message === "string") {
     return { t: "error", code: v.code as ReplyErrorCode, message: v.message };

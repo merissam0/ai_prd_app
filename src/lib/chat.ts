@@ -1,7 +1,9 @@
 import "server-only";
 import { configuredModel, type ChatMessage } from "@/lib/openrouter";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
-import { DAILY_REPLY_CAP } from "@/lib/limits";
+import { DAILY_REPLY_CAP, SECTION_MAX_CHARS } from "@/lib/limits";
+import { buildContextBlock, sourcesOf, splitSections } from "@/lib/rag-text";
+import { retrieveContext } from "@/lib/retrieval";
 import { buildThreadMessages, mayStillSave } from "@/lib/thread-messages";
 import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
 import type { Persona } from "@/lib/schemas";
@@ -29,12 +31,20 @@ export type PreparedReply = {
   userMessage?: string;
   isOpeningReview: boolean;
   askedAt: Date;
+  /** Titles of the product documents whose passages were given to the model (may be empty). */
+  sources: string[];
+  /** Shown to the user before the reply when the documents could not be used this time. */
+  notice?: string;
 };
+
+export const DOCS_UNAVAILABLE_NOTICE = "Your product documents could not be used for this reply.";
 
 /**
  * Everything that must be true BEFORE the model is called, in the order that matters:
  * the PRD exists and is the signed-in user's (RLS), an opening review does not already exist, then the daily slot is
- * reserved atomically (see reserveReply). A failed or abandoned call afterwards still uses its slot.
+ * reserved atomically (see reserveReply), THEN the user's product documents are searched (an embedding call that a
+ * refused request must not cause), then the messages are built. A failed or abandoned call afterwards still uses its
+ * slot. Retrieval never fails the reply: without documents it runs as before and `notice` says so.
  * - `userMessage` set: a follow-up.
  * - `userMessage` omitted: the opening review, only allowed on an empty thread.
  * Throws ChatError("notfound" | "exists" | "limit").
@@ -51,18 +61,32 @@ export async function prepareReply(prdId: string, userMessage?: string): Promise
     throw new ChatError("This PRD already has a review.", "exists");
   }
 
+  if (!(await reserveReply(configuredModel()))) {
+    throw new ChatError(`Daily limit of ${DAILY_REPLY_CAP} AI replies reached. Try again tomorrow (UTC).`, "limit");
+  }
+
+  // The opening review searches the library once per PRD section; a follow-up searches with the question (and the title).
+  const queries = isOpeningReview ? splitSections(version.content) : [`${prd.title}\n${userMessage}`.slice(0, SECTION_MAX_CHARS)];
+  const { matches, failed } = await retrieveContext(queries);
+
   const messages = buildThreadMessages({
-    system: systemPrompt(prd.persona, version.content, version.version_number),
+    system: systemPrompt(prd.persona, version.content, version.version_number, buildContextBlock(matches)),
     openingInstruction: OPENING_INSTRUCTION,
     history,
     userMessage,
   });
 
-  if (!(await reserveReply(configuredModel()))) {
-    throw new ChatError(`Daily limit of ${DAILY_REPLY_CAP} AI replies reached. Try again tomorrow (UTC).`, "limit");
-  }
-
-  return { prdId, versionId: version.id, persona: prd.persona, messages, userMessage, isOpeningReview, askedAt: new Date() };
+  return {
+    prdId,
+    versionId: version.id,
+    persona: prd.persona,
+    messages,
+    userMessage,
+    isOpeningReview,
+    askedAt: new Date(),
+    sources: sourcesOf(matches),
+    notice: failed ? DOCS_UNAVAILABLE_NOTICE : undefined,
+  };
 }
 
 /**
@@ -92,6 +116,7 @@ export async function saveReply(
       model: reply.model,
       promptTokens: reply.promptTokens,
       completionTokens: reply.completionTokens,
+      sources: p.sources,
       createdAt: new Date(),
     },
   ]);
