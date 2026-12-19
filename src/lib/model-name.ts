@@ -1,7 +1,9 @@
 // Turns an OpenRouter model slug into a readable name for the UI, e.g.
 // "anthropic/claude-sonnet-5.5" -> "Claude Sonnet 5.5 (Anthropic)".
 // Pure string handling, no lookups: anything that does not look like a slug is returned unchanged, and a provider
-// we do not know is shown as written (never guessed). The raw slug stays available for a tooltip.
+// we do not know is shown as written. Two readings are rules of thumb, not facts: "3-5" in a model name is taken
+// to be the version 3.5, and a trailing b in a number ("70b", "a22b") to be a size in billions. The raw slug stays
+// available for a tooltip.
 
 const PROVIDERS: Record<string, string> = {
   anthropic: "Anthropic",
@@ -11,15 +13,22 @@ const PROVIDERS: Record<string, string> = {
   mistralai: "Mistral AI",
   deepseek: "DeepSeek",
   "x-ai": "xAI",
+  qwen: "Qwen",
+  moonshotai: "Moonshot AI",
+  "z-ai": "Z.ai",
+  nvidia: "NVIDIA",
 };
 
-const ACRONYMS: Record<string, string> = { gpt: "GPT" };
+// Words inside a model name that have a fixed spelling.
+const WORDS: Record<string, string> = { gpt: "GPT", deepseek: "DeepSeek" };
 
 const SLUG = /^(?:([a-z0-9][a-z0-9._-]*)\/)?([a-z0-9][a-z0-9._-]*)(?::([a-z0-9_-]+))?$/i;
 
 function readableWord(word: string): string {
   const lower = word.toLowerCase();
-  if (ACRONYMS[lower]) return ACRONYMS[lower];
+  if (WORDS[lower]) return WORDS[lower];
+  // Sizes and mixture-of-experts tags: "70b" -> "70B", "a22b" -> "A22B".
+  if (/^[a-z]?\d+(\.\d+)?b$/i.test(word)) return word.toUpperCase();
   // "4o" and "3.5" keep their form; words get a capital letter.
   return /^[a-z]/i.test(word) ? word.charAt(0).toUpperCase() + word.slice(1) : word;
 }
