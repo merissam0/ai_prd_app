@@ -6,6 +6,10 @@ The AI feature exists to help one kind of user (a PM about to share a near-final
 
 ## What you can do
 
+![PRD Helper showing an AI review of a sample PRD: numbered gaps with severity pills, a quoted passage, why it matters and a suggested fix](docs/images/ai-review.png)
+
+*The opening review of a sample PRD (made-up content, run on the development project). The reviewer is `anthropic/claude-sonnet-5.5`; every reply shows its model and token counts.*
+
 - **Sign up, sign in, sign out, reset a forgotten password.** Email and password through Supabase Auth, with a show/hide eye on password fields.
 - **Add a PRD** by pasting text or choosing a PDF. A PDF's text is extracted in the browser and shown for you to check and edit; the PDF itself is not uploaded or stored. The reviewer reads **text only** (no images, designs or tables).
 - **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
@@ -81,9 +85,50 @@ tests/              unit tests and the live cross-user test
 docs/               PLAN.md, design docs (docs/superpowers), review reports (docs/reviews)
 ```
 
+## Submission (Sprint 3 project)
+
+Where each handed-in item lives:
+
+| Item | Where |
+|---|---|
+| Repository | this repository |
+| Live app (incognito check) | https://ai-prd-app.vercel.app. Signed out, any `/prds/...` URL (including a direct link to a PRD) redirects to `/login`; only the landing, sign-in, sign-up and password pages are open. |
+| Merged pull requests with `ai-code-reviewer` reports | The development happened in a separate repository; see [all merged pull requests](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (private; reviewer needs access). The reports are saved in [`docs/reviews/`](docs/reviews/), for example PR #14 (sign-up CAPTCHA), #15 (explicit table grants) and #17 (Content-Security-Policy), each also posted as a comment on its PR. The reviewer agent itself is defined in [`.claude/agents/`](.claude/agents/). |
+| `AGENTS.md` | [`AGENTS.md`](AGENTS.md): the generated Next.js notes plus app-specific rules |
+| README | this file: what it does, live URL, running locally and environment variables, limits |
+| Screenshot of the AI feature | [`docs/images/ai-review.png`](docs/images/ai-review.png), also shown at the top of "What you can do" |
+
+### Merged pull requests in the development repository
+
+Titles and dates come from the repository's merged pull requests (19 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports).
+
+| PR | Title | Merged | Review report |
+|---|---|---|---|
+| [#1](https://github.com/merissam0/ai_prd_app/pull/1) | feat: auth, PRD chat with OpenRouter, saved history (vertical slice) | 2026-12-15 | [1](docs/reviews/2026-12-15-pr1-ai-code-review.md), [2](docs/reviews/2026-12-15-pr1-ai-code-review-2.md), [3](docs/reviews/2026-12-15-pr1-ai-code-review-3.md) |
+| [#2](https://github.com/merissam0/ai_prd_app/pull/2) | fix: address ai-code-reviewer findings from PR 1 (atomic cap, guards, docs) | 2026-12-16 | none recorded |
+| [#3](https://github.com/merissam0/ai_prd_app/pull/3) | feat: image attachments | 2026-12-16 | [report](docs/reviews/2026-12-16-pr3-image-attachments-review.md) |
+| [#4](https://github.com/merissam0/ai_prd_app/pull/4) | feat: PDF attachments | 2026-12-16 | [report](docs/reviews/2026-12-16-pr4-pdf-attachments-review.md) |
+| [#5](https://github.com/merissam0/ai_prd_app/pull/5) | feat: upload a PDF as the PRD (text only) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr5-pdf-as-prd-review.md) |
+| [#6](https://github.com/merissam0/ai_prd_app/pull/6) | chore: remove image and PDF attachments (text only) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr6-remove-attachments-review.md) |
+| [#7](https://github.com/merissam0/ai_prd_app/pull/7) | test: cross-user privacy check (bonus) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr7-cross-user-isolation-review.md) |
+| [#8](https://github.com/merissam0/ai_prd_app/pull/8) | feat: forgot password, show/hide password, sign-up email confirmation (toggle off) | 2026-12-16 | [report](docs/reviews/2026-12-16-pr8-password-reset-review.md) |
+| [#9](https://github.com/merissam0/ai_prd_app/pull/9) | feat: conversational wording, Markdown-rendered replies, structured review, starter prompts | 2026-12-16 | [report](docs/reviews/2026-12-16-pr9-conversation-and-markdown-review.md) |
+| [#10](https://github.com/merissam0/ai_prd_app/pull/10) | feat: Modern SaaS redesign, light/dark toggle, landing page, severity pills | 2026-12-17 | [report](docs/reviews/2026-12-16-pr10-redesign-review.md) |
+| [#11](https://github.com/merissam0/ai_prd_app/pull/11) | docs: write the README | 2026-12-17 | none recorded |
+| [#12](https://github.com/merissam0/ai_prd_app/pull/12) | chore: deploy prep (security headers, maxDuration for the reviewer call) | 2026-12-17 | none recorded |
+| [#13](https://github.com/merissam0/ai_prd_app/pull/13) | fix: findings from the Supabase, Next.js and Vercel security scans | 2026-12-17 | [report](docs/reviews/2026-12-17-security-scans.md) |
+| [#14](https://github.com/merissam0/ai_prd_app/pull/14) | feat: Cloudflare Turnstile CAPTCHA on the auth forms | 2026-12-17 | [report](docs/reviews/2026-12-17-pr14-turnstile-review.md) |
+| [#15](https://github.com/merissam0/ai_prd_app/pull/15) | fix: explicit table privileges for the signed-in role; go-live lessons | 2026-12-17 | [report](docs/reviews/2026-12-17-pr15-explicit-grants-review.md) |
+| [#16](https://github.com/merissam0/ai_prd_app/pull/16) | docs: README states the unverified-email and reset-email limits of the production setup | 2026-12-17 | none recorded |
+| [#17](https://github.com/merissam0/ai_prd_app/pull/17) | feat: Content-Security-Policy in Report-Only mode | 2026-12-17 | [report](docs/reviews/2026-12-17-pr17-csp-report-only-review.md) |
+| [#18](https://github.com/merissam0/ai_prd_app/pull/18) | feat: PRD Helper name and app icon | 2026-12-18 | [report](docs/reviews/2026-12-18-pr18-name-and-icon-review.md) |
+| [#19](https://github.com/merissam0/ai_prd_app/pull/19) | docs: explain the sign-up CAPTCHA in the README | 2026-12-19 | none recorded |
+
+Optional tasks done: **model shown per reply** (each reply shows its model and token counts when they were recorded) and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a remaining-replies indicator in the UI (the daily cap itself is enforced in the database), Playwright tests, RAG. Image and PDF attachments were built and then removed on purpose (see "Not built, and known limits").
+
 ## How it was built
 
-Each feature went on its own branch and merged through a pull request (#1 to #10). Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
+Each feature went on its own branch and merged through a pull request (19 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (private repository; the reviewer needs access to it). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
 ## Not built, and known limits
 
