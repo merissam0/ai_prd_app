@@ -121,7 +121,7 @@ export function NewPrdForm() {
         </p>
       )}
       <div className="flex items-center gap-3">
-        <SubmitButton pendingText="Reviewing… this can take up to a minute">Get review</SubmitButton>
+        <SubmitButton pendingText="Saving…">Get review</SubmitButton>
         <span className="text-xs text-muted">Max {MAX_PRD_CHARS.toLocaleString()} characters.</span>
       </div>
     </form>

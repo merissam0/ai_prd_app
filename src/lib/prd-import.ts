@@ -51,12 +51,13 @@ export function suggestTitle(text: string, maxChars: number): string {
   return out;
 }
 
-export function importErrorMessage(r: Extract<PreparedText, { ok: false }>, maxChars: number): string {
+/** `noun` names what the text is for in the messages ("PRD" or "document"). */
+export function importErrorMessage(r: Extract<PreparedText, { ok: false }>, maxChars: number, noun = "PRD"): string {
   if (r.reason === "empty") {
-    return "This PDF has no selectable text (it may be a scan). Paste the PRD text instead.";
+    return `This PDF has no selectable text (it may be a scan). Paste the ${noun} text instead.`;
   }
   if (r.reason === "too_short") {
-    return `Only ${r.chars} characters of text were found, which is too little to review. Paste the PRD text instead.`;
+    return `Only ${r.chars} characters of text were found, which is too little to review. Paste the ${noun} text instead.`;
   }
   return `This PDF has ${(r.chars - maxChars).toLocaleString("en-US")} characters more than the ${maxChars.toLocaleString("en-US")} limit. Shorten it and upload again, or paste the part you want reviewed.`;
 }
