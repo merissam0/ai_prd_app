@@ -6,6 +6,10 @@ The AI feature exists to help one kind of user (a PM about to share a near-final
 
 ## What you can do
 
+![PRD Helper showing an AI review of a sample PRD: numbered gaps with severity pills, a quoted passage, why it matters and a suggested fix](docs/images/ai-review.png)
+
+*The opening review of a sample PRD (made-up content, run on the development project). The reviewer is `anthropic/claude-sonnet-5.5`; every reply shows its model and token counts.*
+
 - **Sign up, sign in, sign out, reset a forgotten password.** Email and password through Supabase Auth, with a show/hide eye on password fields.
 - **Add a PRD** by pasting text or choosing a PDF. A PDF's text is extracted in the browser and shown for you to check and edit; the PDF itself is not uploaded or stored. The reviewer reads **text only** (no images, designs or tables).
 - **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
@@ -92,7 +96,7 @@ Where each handed-in item lives:
 | Merged pull requests with `ai-code-reviewer` reports | The development happened in a separate repository; see [all merged pull requests](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (private; reviewer needs access). The reports are saved in [`docs/reviews/`](docs/reviews/), for example PR #14 (sign-up CAPTCHA), #15 (explicit table grants) and #17 (Content-Security-Policy), each also posted as a comment on its PR. The reviewer agent itself is defined in [`.claude/agents/`](.claude/agents/). |
 | `AGENTS.md` | [`AGENTS.md`](AGENTS.md): the generated Next.js notes plus app-specific rules |
 | README | this file: what it does, live URL, running locally and environment variables, limits |
-| Screenshot of the AI feature | not added yet |
+| Screenshot of the AI feature | [`docs/images/ai-review.png`](docs/images/ai-review.png), also shown at the top of "What you can do" |
 
 ### Merged pull requests in the development repository
 
