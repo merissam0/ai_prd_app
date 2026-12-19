@@ -14,7 +14,7 @@ The AI feature exists to help one kind of user (a PM about to share a near-final
 - **Add a PRD** by pasting text or choosing a PDF. A PDF's text is extracted in the browser and shown for you to check and edit; the PDF itself is not uploaded or stored. The reviewer reads **text only** (no images, designs or tables).
 - **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
 - **Get an opening review**: the biggest gaps first (each with a severity pill, the quoted PRD passage, why it matters and a suggested fix), then questions to answer before sharing, then what is solid.
-- **Keep talking**: three starter prompts appear after the review; replies are rendered as formatted Markdown. Every reply shows the model and token counts.
+- **Keep talking**: three starter prompts appear after the review; replies are rendered as formatted Markdown. Every reply shows the model (as a readable name such as "Claude Sonnet 5.5 (Anthropic)", with the raw OpenRouter slug on hover) and its token counts.
 - **Delete a PRD** and its conversation (hard delete, behind a confirmation).
 - **Light and dark theme** with a header toggle; a signed-out landing page at `/`.
 
@@ -132,7 +132,7 @@ Titles and dates come from the repository's merged pull requests (19 at the time
 | [#18](https://github.com/merissam0/ai_prd_app/pull/18) | feat: PRD Helper name and app icon | 2026-12-18 | [report](docs/reviews/2026-12-18-pr18-name-and-icon-review.md) |
 | [#19](https://github.com/merissam0/ai_prd_app/pull/19) | docs: explain the sign-up CAPTCHA in the README | 2026-12-19 | none recorded |
 
-Optional tasks done: **model shown per reply** (each reply shows its model and token counts when they were recorded), **deployed to Vercel** (the live URL above), **Playwright tests** (`npm run test:e2e`, see "Browser tests"), and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a cost estimate or remaining-replies indicator (token counts are shown; the daily cap itself is enforced in the database), RAG (classic and agentic). Image attachments (multimodal input) were built and then removed on purpose (see "Not built, and known limits").
+Optional tasks done: **model shown per reply** (each reply shows a readable model name and its token counts when they were recorded), **deployed to Vercel** (the live URL above), **Playwright tests** (`npm run test:e2e`, see "Browser tests"), and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a cost estimate or remaining-replies indicator (token counts are shown; the daily cap itself is enforced in the database), RAG (classic and agentic). Image attachments (multimodal input) were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
 
