@@ -20,3 +20,26 @@ export const MAX_REPLY_TOKENS = 2_000;
  */
 export const MAX_FUNCTION_SECONDS = 60;
 export const AI_TIMEOUT_MS = 50_000;
+
+// --- Product documents (RAG). The SQL in supabase/migrations/20261221000000_knowledge.sql must carry the same numbers
+// (tests/unit/knowledge-sql-limits.test.ts checks it). Sizes and counts are starting values, to be tuned on real use.
+export const MAX_DOCS_PER_USER = 20;
+export const MAX_CHUNKS_PER_USER = 400;
+/** Documents a user may add per UTC day (insert-only usage rows, so adding and deleting in a loop cannot reset it). */
+export const DAILY_DOC_UPLOADS = 20;
+export const MIN_DOC_CHARS = 50;
+export const MAX_DOC_CHARS = 60_000;
+export const MAX_DOC_TITLE_CHARS = 120;
+export const CHUNK_TARGET_CHARS = 1_000;
+/** Hard ceiling for one stored chunk (also a CHECK in SQL). */
+export const CHUNK_MAX_CHARS = 2_000;
+/** The opening review searches the library once per PRD section, at most this many sections. */
+export const MAX_QUERY_SECTIONS = 8;
+export const SECTION_MAX_CHARS = 2_000;
+export const MATCHES_PER_QUERY = 4;
+export const MAX_CONTEXT_CHUNKS = 6;
+export const MAX_CONTEXT_CHARS = 6_000;
+/** Matches below this cosine similarity are dropped. PLACEHOLDER until it is measured (plan Task 8). */
+export const MIN_SIMILARITY = 0.35;
+/** Retrieval (embedding call + searches) gives up after this and the reply runs without documents. */
+export const RETRIEVAL_TIMEOUT_MS = 8_000;
