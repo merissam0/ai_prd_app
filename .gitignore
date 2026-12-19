@@ -46,3 +46,7 @@ next-env.d.ts
 
 # visual companion mockups (local scratch)
 .superpowers/
+
+# playwright test output
+test-results/
+playwright-report/

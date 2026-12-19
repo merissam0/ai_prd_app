@@ -57,6 +57,14 @@ You need Node.js, a Supabase project, and an OpenRouter API key.
 | `npx tsc --noEmit` | Type check |
 | `npm test` | Unit tests (Node's built-in runner): Markdown safety (renders real Markdown), PDF import rules, auth link rules, route access, theme script, theme contrast, severity parsing |
 | `npm run test:integration` | Live cross-user privacy check against your Supabase project (see below) |
+| `npm run test:e2e` | Browser tests with Playwright (see below) |
+
+### Browser tests (Playwright)
+
+`npm run test:e2e` builds the app, serves it on port 3210 and drives a real browser (`tests/e2e/`). One-time setup: `npx playwright install chromium`.
+- **Signed-out access** (`protected-pages.spec.ts`, free, no account): `/prds/new`, a direct PRD URL and `/reset-password` redirect a signed-out visitor to `/login`; the home page is the landing page, not a PRD list.
+- **AI review** (`ai-review.spec.ts`): signs up a throwaway user, submits a made-up PRD, checks that the reviewer really answers (the reply is saved with the model's token counts, which only exist if the model answered) and that it is still there after a reload. Then a visitor with no session opens that PRD's exact URL and is sent to `/login` without seeing it. It makes **one real AI call per run** and leaves its `att-e2e-*@mailinator.com` user and PRD in the development project (it cannot delete them; remove them now and then). `E2E_SKIP_AI=1 npm run test:e2e` skips it.
+- **Safety checks before anything runs** (`playwright.config.ts`, `tests/e2e/target-guard.ts`, unit tested): the base URL must be localhost; `NEXT_PUBLIC_SUPABASE_URL`, read the way `next build` reads it (shell variables, `.env.production.local`, `.env.local`...), must not be the production Supabase project (a denylist of one address: update it if production moves); and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` must be unset (a CAPTCHA widget would block the throwaway sign-up). Otherwise the run stops with a message saying why. It never reuses a server already running on port 3210. It uses the **development** Supabase project and AI key from `.env.local`; the guard cannot tell a development project from some other non-production one, so keep `.env.local` pointed at development.
 
 ### Cross-user privacy test
 
@@ -124,7 +132,7 @@ Titles and dates come from the repository's merged pull requests (19 at the time
 | [#18](https://github.com/merissam0/ai_prd_app/pull/18) | feat: PRD Helper name and app icon | 2026-12-18 | [report](docs/reviews/2026-12-18-pr18-name-and-icon-review.md) |
 | [#19](https://github.com/merissam0/ai_prd_app/pull/19) | docs: explain the sign-up CAPTCHA in the README | 2026-12-19 | none recorded |
 
-Optional tasks done: **model shown per reply** (each reply shows a readable model name and its token counts when they were recorded) and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a remaining-replies indicator in the UI (the daily cap itself is enforced in the database), Playwright tests, RAG. Image and PDF attachments were built and then removed on purpose (see "Not built, and known limits").
+Optional tasks done: **model shown per reply** (each reply shows a readable model name and its token counts when they were recorded), **deployed to Vercel** (the live URL above), **Playwright tests** (`npm run test:e2e`, see "Browser tests"), and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a cost estimate or remaining-replies indicator (token counts are shown; the daily cap itself is enforced in the database), RAG (classic and agentic). Image attachments (multimodal input) were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
 
