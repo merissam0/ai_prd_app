@@ -65,7 +65,8 @@ You need Node.js, a Supabase project, and an OpenRouter API key.
 - All database access goes through one server-only layer, `src/lib/data.ts`, as the signed-in user. There is no Supabase client in the browser, only the session cookie.
 - Server Actions validate input with zod. Auth errors are logged by code on the server; users see generic messages (and the forgot-password answer never says whether an email has an account).
 - Email links (password reset, sign-up confirmation) land on a page with a **Continue button**, and only the button spends the one-time token, because email security scanners open links before people do. Only `recovery` and `email` link types are accepted, with fixed destinations.
-- Secrets live only in `.env.local`. The only variables the browser sees are the Supabase URL and publishable key.
+- **Sign-up bot protection (Cloudflare Turnstile).** The sign-in, sign-up, forgot-password and resend-confirmation forms include a Turnstile widget. It runs a non-interactive check in the browser (the user sees "Verifying", then "Success") and puts a one-time token in the form. The server passes the token to Supabase, which verifies it with Cloudflare; the Turnstile **secret key lives only in the Supabase dashboard**, never in this app. Why: every account gets 40 AI replies a day, so scripted throwaway accounts would multiply the AI bill. It makes scripted mass sign-ups harder; it does not verify email addresses or stop a determined attacker (the daily cap and the AI key's credit limit are the backstops). It is switched on by `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; unset, no widget is shown (local development).
+- Secrets live only in `.env.local` (and, in production, the hosting provider's environment variables). The only variables the browser sees are the Supabase URL, the Supabase publishable key and the public Turnstile site key.
 
 More detail, and the reasoning behind each choice, is in `AGENTS.md` and `docs/PLAN.md`.
 
