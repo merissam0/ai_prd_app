@@ -96,7 +96,7 @@ Where each handed-in item lives:
 
 ### Merged pull requests in the development repository
 
-Titles and dates come from the repository's merged pull requests (17 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports).
+Titles and dates come from the repository's merged pull requests (19 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports).
 
 | PR | Title | Merged | Review report |
 |---|---|---|---|
@@ -117,12 +117,14 @@ Titles and dates come from the repository's merged pull requests (17 at the time
 | [#15](https://github.com/merissam0/ai_prd_app/pull/15) | fix: explicit table privileges for the signed-in role; go-live lessons | 2026-12-17 | [report](docs/reviews/2026-12-17-pr15-explicit-grants-review.md) |
 | [#16](https://github.com/merissam0/ai_prd_app/pull/16) | docs: README states the unverified-email and reset-email limits of the production setup | 2026-12-17 | none recorded |
 | [#17](https://github.com/merissam0/ai_prd_app/pull/17) | feat: Content-Security-Policy in Report-Only mode | 2026-12-17 | [report](docs/reviews/2026-12-17-pr17-csp-report-only-review.md) |
+| [#18](https://github.com/merissam0/ai_prd_app/pull/18) | feat: PRD Helper name and app icon | 2026-12-18 | [report](docs/reviews/2026-12-18-pr18-name-and-icon-review.md) |
+| [#19](https://github.com/merissam0/ai_prd_app/pull/19) | docs: explain the sign-up CAPTCHA in the README | 2026-12-19 | none recorded |
 
 Optional tasks done: **model shown per reply** (each reply shows its model and token counts when they were recorded) and the **cross-user privacy test** (`tests/integration/cross-user-isolation.test.mjs`). Not done: streaming, a remaining-replies indicator in the UI (the daily cap itself is enforced in the database), Playwright tests, RAG. Image and PDF attachments were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
 
-Each feature went on its own branch and merged through a pull request (17 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (private repository; the reviewer needs access to it). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
+Each feature went on its own branch and merged through a pull request (19 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (private repository; the reviewer needs access to it). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
 ## Not built, and known limits
 
