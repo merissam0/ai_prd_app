@@ -25,3 +25,11 @@ test("signed out, the home page is the landing page, not a PRD list", async ({ p
   await expect(page.getByRole("heading", { name: "Your PRDs" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /sign out/i })).toHaveCount(0);
 });
+
+test("signed out, the streaming reply endpoint sends no reply: the proxy redirects to sign-in", async ({ request }) => {
+  const res = await request.post("/api/prds/00000000-0000-4000-8000-000000000000/reply", { data: {}, maxRedirects: 0 });
+  expect(res.status()).toBeGreaterThanOrEqual(300);
+  expect(res.status()).toBeLessThan(400);
+  expect(res.headers()["location"] ?? "").toMatch(/\/login$/);
+  expect(res.headers()["content-type"] ?? "").not.toContain("ndjson");
+});
