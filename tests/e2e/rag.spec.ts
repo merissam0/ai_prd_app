@@ -19,7 +19,10 @@ async function addDocument(page: Page, title: string, content: string) {
   await page.getByRole("textbox", { name: "Title" }).fill(title);
   await page.getByLabel("Text").fill(content);
   await page.getByRole("button", { name: "Add document" }).click();
-  await expect(page.getByText(`Added “${title}”`)).toBeVisible({ timeout: 60_000 });
+  // A prominent confirmation (a status region with the title and the passage count), not a line of small text.
+  const done = page.getByRole("status").filter({ hasText: `Added “${title}”` });
+  await expect(done).toBeVisible({ timeout: 60_000 });
+  await expect(done).toContainText(/\d+ passages?/);
   await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
 }
 
