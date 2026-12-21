@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DOC_CHARS, MIN_DOC_CHARS } from "../../src/lib/limits.ts";
-import { addDocumentState } from "../../src/lib/knowledge-form-rules.ts";
+import { addDocumentState, serverLength, suggestDocTitle } from "../../src/lib/knowledge-form-rules.ts";
 
 const text = (n: number) => "a".repeat(n);
 
@@ -40,7 +40,6 @@ test("ready: enabled, with no hint", () => {
   assert.deepEqual(s, { canAdd: true, hint: "" });
 });
 
-import { suggestDocTitle } from "../../src/lib/knowledge-form-rules.ts";
 
 test("suggestDocTitle: the first non-empty line, without Markdown heading marks or bullets, cut to the limit", () => {
   assert.equal(suggestDocTitle("\n\n# Parcelo billing architecture\nbody", 120), "Parcelo billing architecture");
@@ -49,4 +48,26 @@ test("suggestDocTitle: the first non-empty line, without Markdown heading marks 
   assert.equal(suggestDocTitle("Plain first line\nx", 120), "Plain first line");
   assert.equal(suggestDocTitle("   \n  ", 120), "");
   assert.equal(suggestDocTitle("x".repeat(300), 120).length, 120);
+});
+
+test("serverLength: a browser submits line breaks as CRLF, so each one counts twice (trimmed ends do not count)", () => {
+  assert.equal(serverLength("ab\ncd"), 6);
+  assert.equal(serverLength("  ab\n\ncd  "), 8);
+  assert.equal(serverLength(""), 0);
+});
+
+test("line breaks near the limits: the button follows what the server will count", () => {
+  // 49 characters plus one line break is 51 on the server: enough.
+  assert.equal(addDocumentState("T", text(24) + "\n" + text(24)).canAdd, true);
+  // 59,990 characters with 20 line breaks is 60,010 on the server: over, with the real overage in the hint.
+  const over = addDocumentState("T", (text(2999) + "\n").repeat(20).slice(0, -1));
+  assert.equal(over.canAdd, false);
+  assert.match(over.hint, /\b\d+ characters over/);
+});
+
+test("suggestDocTitle: a first line of only symbols (a rule, empty heading) is skipped for the next line with words", () => {
+  assert.equal(suggestDocTitle("---\n# \n\nReal title here\nbody", 120), "Real title here");
+  assert.equal(suggestDocTitle("***\n---", 120), "");
+  assert.equal(suggestDocTitle("Learning C #\nx", 120), "Learning C #");
+  assert.equal(suggestDocTitle("**Bold title**\nx", 120), "Bold title");
 });

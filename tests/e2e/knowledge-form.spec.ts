@@ -11,6 +11,11 @@ test("Add document stays off until there is a title and enough text, and says wh
   await expect(page.getByRole("button", { name: /sign out/i })).toBeVisible();
   await page.goto("/knowledge");
 
+  // Two clearly separate ways in: a PDF, or pasted text.
+  await expect(page.getByRole("button", { name: "Upload a PDF" })).toBeVisible();
+  await expect(page.getByText("or drop a PDF here")).toBeVisible();
+  await expect(page.getByText("Only the text is read (images, diagrams and tables are skipped). The PDF itself is not stored.")).toBeVisible();
+
   const add = page.getByRole("button", { name: "Add document" });
   await expect(add).toBeDisabled();
   await expect(page.getByText("Paste text or upload a PDF to get started.")).toBeVisible();
@@ -21,6 +26,10 @@ test("Add document stays off until there is a title and enough text, and says wh
   await expect(add).toBeDisabled();
   await expect(page.getByText(/more characters? \(documents need at least 50\)/)).toBeVisible();
   await expect(page.getByText(/\d+ \/ 60,000 characters/)).toBeVisible();
+
+  // A line break counts twice, as the server will count it (browsers submit CRLF): 10 + 1 line break + 10 = 22.
+  await page.getByLabel("Text", { exact: true }).fill("x".repeat(10) + "\n" + "y".repeat(10));
+  await expect(page.getByText("22 / 60,000 characters")).toBeVisible();
 
   // Enough text: enabled, no hint.
   await page.getByLabel("Text", { exact: true }).fill("Billing architecture\n" + "Invoices are issued monthly in euros and cannot be edited after issue. ".repeat(2));
