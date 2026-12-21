@@ -40,7 +40,13 @@ export const SECTION_MAX_CHARS = 2_000;
 export const MATCHES_PER_QUERY = 4;
 export const MAX_CONTEXT_CHUNKS = 6;
 export const MAX_CONTEXT_CHARS = 6_000;
-/** Matches below this cosine similarity are dropped. PLACEHOLDER until it is measured (plan Task 8). */
-export const MIN_SIMILARITY = 0.35;
+/**
+ * Matches below this cosine similarity are dropped. Measured ONCE with openai/text-embedding-3-small on made-up
+ * documents (tests/fixtures/rag, a fictional product): PRD sections that really relate to a document scored 0.52 to
+ * 0.67 against its best passage; a section about unrelated metrics scored at most 0.18 and an unrelated document
+ * never reached the top four; loose matches on a shared product name scored 0.35 to 0.39. 0.40 keeps the first and
+ * drops the rest. Real documents may need a different value: re-measure before trusting it.
+ */
+export const MIN_SIMILARITY = 0.4;
 /** Retrieval (embedding call + searches) gives up after this and the reply runs without documents. */
 export const RETRIEVAL_TIMEOUT_MS = 8_000;
