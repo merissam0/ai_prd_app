@@ -1,6 +1,7 @@
 import "server-only";
 import { EMBEDDING_MODEL, parseEmbeddingResponse } from "@/lib/embedding-format";
 import { createSseParser, type StreamEvent } from "@/lib/sse";
+import type { ThreadMessage } from "@/lib/thread-messages";
 import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
 /** An OpenRouter HTTP failure. Carries only the status: never headers, the key, or the PRD text. */
@@ -10,7 +11,7 @@ export class OpenRouterError extends Error {
   }
 }
 
-export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+export type ChatMessage = ThreadMessage;
 
 /**
  * Calls OpenRouter. Server-only: the API key never reaches the browser, and this module
