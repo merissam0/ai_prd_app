@@ -17,7 +17,7 @@ const KITCHEN_TITLE = "Office kitchen cleaning rota";
 
 async function addDocument(page: Page, title: string, content: string) {
   await page.getByRole("textbox", { name: "Title" }).fill(title);
-  await page.getByLabel("Text").fill(content);
+  await page.getByLabel("Text", { exact: true }).fill(content);
   await page.getByRole("button", { name: "Add document" }).click();
   // A prominent confirmation (a status region with the title and the passage count), not a line of small text.
   const done = page.getByRole("status").filter({ hasText: `Added “${title}”` });
