@@ -53,4 +53,15 @@ test("phone: tabs sit behind a menu button that opens, navigates and closes", as
   await expect(page).toHaveURL(/\/knowledge$/);
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("link", { name: "Product documents" })).toBeHidden();
+
+  // Escape closes it, and so does any other way of leaving the page (here: Back).
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
 });

@@ -39,17 +39,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="relative z-30 border-b border-line bg-surface/80 backdrop-blur">
           <div className="relative mx-auto flex h-14 w-full max-w-3xl items-center justify-between px-4">
             <div className="flex items-center gap-4">
-            <Link href="/" className="flex items-center gap-2 whitespace-nowrap font-bold tracking-tight text-accent-text">
-              <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-accent to-accent-end">
-                <svg viewBox="0 0 24 24" className="h-3 w-3 text-on-accent" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-              </span>
-              PRD Helper
-            </Link>
-            <Suspense fallback={null}>
-              <MainTabs />
-            </Suspense>
+              <Link href="/" className="flex items-center gap-2 whitespace-nowrap font-bold tracking-tight text-accent-text">
+                <span aria-hidden="true" className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-accent to-accent-end">
+                  <svg viewBox="0 0 24 24" className="h-3 w-3 text-on-accent" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
+                PRD Helper
+              </Link>
+              <Suspense fallback={null}>
+                <MainTabs />
+              </Suspense>
             </div>
             <div className="flex items-center gap-3">
               {/* Reads the session, so it streams in behind a Suspense boundary. */}

@@ -31,10 +31,11 @@ async function HomeContent() {
   }
   return (
     <>
+      <h1 className="sr-only">PRD Helper</h1>
       <Suspense fallback={<div className="h-32 animate-pulse rounded-2xl bg-accent-soft" aria-hidden="true" />}>
         <HomeCards />
       </Suspense>
-      <h1 className="mt-8 text-2xl font-bold tracking-tight">Your PRDs</h1>
+      <h2 className="mt-8 text-2xl font-bold tracking-tight">Your PRDs</h2>
       <PrdList />
     </>
   );
