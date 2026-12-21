@@ -330,6 +330,21 @@ test("a user message over 4,000 characters is refused by the database, an assist
   assert.equal(exact.status, 201, "exactly 4,000 characters is allowed");
 });
 
+// Needs migration 20261222000000_message_cost.sql.
+test("a reply's cost is stored as a number, can be zero, and a negative cost is refused by the database", async () => {
+  const base = { prd_id: prdB, version_id: versionB, role: "assistant", persona: "cto", content: "cost check" };
+  const ok = await rest(B, "messages", { method: "POST", body: json({ ...base, cost_usd: 0.000152 }) });
+  assert.equal(ok.status, 201, await ok.clone().text());
+  const [row] = await ok.json();
+  assert.equal(typeof row.cost_usd, "number", "the API returns the cost as a number, not a string");
+  assert.equal(row.cost_usd, 0.000152);
+  const zero = await rest(B, "messages", { method: "POST", body: json({ ...base, cost_usd: 0 }) });
+  assert.equal(zero.status, 201, "a reported cost of 0 is allowed");
+  const none = await rest(B, "messages", { method: "POST", body: json(base) });
+  assert.equal((await none.json())[0].cost_usd, null, "no cost reported stays null");
+  await refused(await rest(B, "messages", { method: "POST", body: json({ ...base, cost_usd: -0.01 }) }), [400], "23514");
+});
+
 test("a user cannot hold more than 50 PRDs, even by calling the API directly and in parallel", async () => {
   const have = (await list(await rest(B, "prds?select=id"))).length;
   const burst = 50 - have + 10; // 10 more than fit, sent at once
