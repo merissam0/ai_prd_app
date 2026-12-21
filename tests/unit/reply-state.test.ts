@@ -101,10 +101,16 @@ test("a notice is kept through the text, the end, and an error", () => {
 test("a new start and a reset clear the notice", () => {
   const withNotice = run(idle, { type: "start" }, { type: "event", event: notice }, { type: "event", event: { t: "delta", text: "x" } }, { type: "event", event: { t: "done" } });
   assert.deepEqual(replyReducer(withNotice, { type: "start" }), { status: "waiting" });
-  assert.deepEqual(replyReducer(withNotice, { type: "reset" }), { status: "idle" });
 });
 
 test("a notice that arrives after the end is ignored", () => {
   const done = run(idle, { type: "start" }, { type: "event", event: { t: "delta", text: "a" } }, { type: "event", event: { t: "done" } });
   assert.equal(replyReducer(done, { type: "event", event: notice }), done);
+});
+
+test("after the saved reply replaces the streamed one (reset), the notice stays until the next send", () => {
+  const done = run(idle, { type: "start" }, { type: "event", event: notice }, { type: "event", event: { t: "delta", text: "x" } }, { type: "event", event: { t: "done" } });
+  const afterReset = replyReducer(done, { type: "reset" });
+  assert.deepEqual(afterReset, { status: "idle", notice: notice.message });
+  assert.deepEqual(replyReducer(afterReset, { type: "start" }), { status: "waiting" }, "a new send clears it");
 });

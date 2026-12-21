@@ -3,6 +3,7 @@ import { configuredModel, type ChatMessage } from "@/lib/openrouter";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
 import { DAILY_REPLY_CAP, SECTION_MAX_CHARS } from "@/lib/limits";
 import { buildContextBlock, sourcesOf, splitSections } from "@/lib/rag-text";
+import { DOCS_UNAVAILABLE_NOTICE } from "@/lib/reply-state";
 import { retrieveContext } from "@/lib/retrieval";
 import { buildThreadMessages, mayStillSave } from "@/lib/thread-messages";
 import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
@@ -37,7 +38,6 @@ export type PreparedReply = {
   notice?: string;
 };
 
-export const DOCS_UNAVAILABLE_NOTICE = "Your product documents could not be used for this reply.";
 
 /**
  * Everything that must be true BEFORE the model is called, in the order that matters:

@@ -7,6 +7,7 @@ import { DocsNote } from "@/components/docs-note";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
+import { DOCS_UNAVAILABLE_NOTICE } from "@/lib/reply-state";
 import { PERSONA_LABELS } from "@/lib/schemas";
 import { formatModelName } from "@/lib/model-name";
 
@@ -34,8 +35,10 @@ async function Thread({
   const { prd, version } = found;
 
   // ?start=1 is set by the new-PRD form: the review of a brand-new PRD begins by itself.
-  const { start } = await searchParams;
+  const { start, docs } = await searchParams;
   const autoStart = start === "1";
+  // ?docs=unavailable: the first review ran without the product documents (set by OpeningReview). Only this value is read.
+  const docsUnavailable = docs === "unavailable";
 
   return (
     <div className="space-y-6">
@@ -73,6 +76,12 @@ async function Thread({
           {version.content}
         </pre>
       </details>
+
+      {docsUnavailable && messages.length > 0 && (
+        <p role="status" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-text">
+          {DOCS_UNAVAILABLE_NOTICE}
+        </p>
+      )}
 
       <div className="space-y-4">
         {messages.length === 0 ? (
