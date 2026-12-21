@@ -6,6 +6,7 @@ import { ui } from "@/lib/ui";
 const STEPS = [
   { title: "Paste or upload", text: "Paste a near-final PRD, or choose a PDF and check the extracted text. The reviewer reads text only." },
   { title: "Get a first-pass review", text: "The opening review lists the biggest gaps first, each with a severity, the passage it is about, and a suggested fix, then the questions to answer before you share." },
+  { title: "Add your product context", text: "Optionally add documents about your existing product. The reviewer checks your PRD against them and names the ones it consulted." },
   { title: "Talk it through", text: "Ask follow-ups, share your reasoning, or paste a fix. Choose the reviewer's lens when you add a PRD: " + Object.values(PERSONA_LABELS).join(", ") + "." },
 ];
 
@@ -30,7 +31,7 @@ export function Landing() {
           </Link>
         </div>
       </section>
-      <section aria-label="How it works" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="How it works" className="grid gap-4 sm:grid-cols-2">
         {STEPS.map((s, i) => (
           <div key={s.title} className={`${ui.card} p-5`}>
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent-text">{i + 1}</span>

@@ -42,7 +42,17 @@ export default function KnowledgePage() {
 
 async function DocList() {
   const docs = await listKnowledgeDocs();
-  if (docs.length === 0) return <p className="text-sm text-muted">No documents yet. Reviews use only the PRD until you add some.</p>;
+  if (docs.length === 0) {
+    return (
+      <div className={`${ui.card} p-6 text-center`}>
+        <p className="font-semibold">No documents yet</p>
+        <p className="mt-1 text-sm text-muted">
+          Reviews use only the PRD until you add some. Good first documents: a spec or architecture note for the part of the product your PRD changes, a
+          glossary, or an earlier PRD. Add them above.
+        </p>
+      </div>
+    );
+  }
   return (
     <ul className="space-y-2">
       {docs.map((d) => (
