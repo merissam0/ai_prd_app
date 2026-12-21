@@ -15,7 +15,7 @@ The AI feature exists to help one kind of user (a PM about to share a near-final
 - **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
 - **Get an opening review**, written onto the page as the model produces it (streaming): the biggest gaps first (each with a severity pill, the quoted PRD passage, why it matters and a suggested fix), then questions to answer before sharing, then what is solid.
 - **Keep talking**: three starter prompts appear after the review; follow-up replies stream in too and are rendered as formatted Markdown. Every reply shows the model (as a readable name such as "Claude Sonnet 5.5 (Anthropic)", with the raw OpenRouter slug on hover) and its token counts.
-- **Navigation:** header tabs (PRDs, Product documents; a menu button on phones) and, on the home page, two cards: review a PRD, and add product documents. A new PRD page hints at documents while your library is empty.
+- **Navigation:** header tabs (PRDs: your list at `/prds`; Product documents; a menu button on phones). The logo leads to the dashboard at `/`: two cards (review a PRD, add product documents) above the same list. A new PRD page hints at documents while your library is empty.
 - **Product documents** (`/knowledge`): add documents about your existing product (paste text or choose a PDF; text only). The reviewer searches them and uses the passages that match your PRD, so it can spot conflicts with how the product works today. When passages matched, the reply ends with "Documents consulted: …". Your library is private to you and applies to all your PRDs.
 - **Delete a PRD** and its conversation (hard delete, behind a confirmation).
 - **Light and dark theme** with a header toggle; a signed-out landing page at `/`.
@@ -115,7 +115,7 @@ Where each handed-in item lives:
 
 ### Merged pull requests in the development repository
 
-Titles and dates come from the repository's merged pull requests (31 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports; #20 only merged histories and a screenshot).
+Titles and dates come from the repository's merged pull requests (32 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports; #20 only merged histories and a screenshot).
 
 | PR | Title | Merged | Review report |
 |---|---|---|---|
@@ -150,12 +150,13 @@ Titles and dates come from the repository's merged pull requests (31 at the time
 | [#29](https://github.com/merissam0/ai_prd_app/pull/29) | docs: add PRs #27 to #29 to the merged pull request table | 2026-12-21 | none recorded |
 | [#30](https://github.com/merissam0/ai_prd_app/pull/30) | feat: redesign the product documents page | 2026-12-21 | none recorded (see #31) |
 | [#31](https://github.com/merissam0/ai_prd_app/pull/31) | fix: apply the review of the documents page; clearer upload copy | 2026-12-21 | [report](docs/reviews/2026-12-21-knowledge-page-review.md) |
+| [#32](https://github.com/merissam0/ai_prd_app/pull/32) | feat: a PRDs page, and the logo opens the dashboard | 2026-12-21 | none recorded |
 
 Optional tasks done: **model shown per reply** (each reply shows a readable model name and its token counts when they were recorded), **streaming replies** (see "How the AI feature works"), **deployed to Vercel** (the live URL above), **Playwright tests** (`npm run test:e2e`, see "Browser tests"), **classic RAG over the user's product documents** (see "How the AI feature works"), and the **cross-user privacy tests** (`tests/integration/`, now also covering the documents). Not done: a cost estimate or remaining-replies indicator (token counts are shown; the daily cap itself is enforced in the database), agentic RAG. Image attachments (multimodal input) were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
 
-Each feature went on its own branch and merged through a pull request (31 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (a public repository). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
+Each feature went on its own branch and merged through a pull request (32 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (a public repository). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
 ## Not built, and known limits
 

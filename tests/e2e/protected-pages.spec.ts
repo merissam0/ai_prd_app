@@ -9,6 +9,7 @@ const protectedPaths = [
   { name: "a PRD page by direct URL", path: "/prds/00000000-0000-4000-8000-000000000000" },
   { name: "the reset-password page (it needs a session)", path: "/reset-password" },
   { name: "the product documents page", path: "/knowledge" },
+  { name: "the PRD list page", path: "/prds" },
 ];
 
 for (const { name, path } of protectedPaths) {
