@@ -9,6 +9,7 @@ import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
 import { DocsUnavailableNotice } from "@/components/docs-unavailable-notice";
 import { PERSONA_LABELS } from "@/lib/schemas";
+import { formatCost } from "@/lib/cost-format";
 import { formatModelName } from "@/lib/model-name";
 
 export default function PrdPage({ params, searchParams }: PageProps<"/prds/[id]">) {
@@ -108,6 +109,7 @@ async function Thread({
                   {m.prompt_tokens != null && m.completion_tokens != null
                     ? ` · ${m.prompt_tokens.toLocaleString()} in / ${m.completion_tokens.toLocaleString()} out tokens`
                     : ""}
+                  <CostLabel usd={m.cost_usd} />
                 </p>
               )}
             </div>
@@ -121,5 +123,16 @@ async function Thread({
           showStarters={messages.length === 1 && messages[0].role === "assistant"}
         />}
     </div>
+  );
+}
+
+function CostLabel({ usd }: { usd: number | null }) {
+  const text = formatCost(usd);
+  if (!text) return null;
+  return (
+    <span title="Cost reported by OpenRouter for this reply (the document search is not included)" data-testid="reply-cost">
+      {" "}
+      · {text}
+    </span>
   );
 }

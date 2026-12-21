@@ -60,6 +60,11 @@ test("a signed-in user watches a real AI review stream in, it is saved, follow-u
   // The saved reply carries the model's token counts: this line only exists if the model really answered.
   await expect(tokenLines).toHaveCount(1);
   await expect(page).toHaveURL(/\/prds\/[0-9a-f-]{36}$/); // ?start=1 is gone, so a reload cannot start a second review
+  // The cost OpenRouter reported for this reply is shown next to the token counts, from the database (not guessed).
+  const cost = page.getByTestId("reply-cost");
+  await expect(cost).toHaveCount(1);
+  await expect(cost).toHaveText(/^\s*·\s*\$\d+\.\d{2,4}$/);
+  expect(Number((await cost.innerText()).replace(/[^0-9.]/g, "")), "a real reply costs something").toBeGreaterThan(0);
   const reply = tokenLines.locator("xpath=ancestor::div[1]");
   expect((await reply.innerText()).length, "the review should be a real answer, not an empty or error message").toBeGreaterThan(300);
   const prdId = page.url().split("/prds/")[1];

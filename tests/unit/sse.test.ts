@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createSseParser } from "../../src/lib/sse.ts";
+import { createSseParser, mergeUsage } from "../../src/lib/sse.ts";
 
 const chunk = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
 const text = (t: string) => chunk({ choices: [{ delta: { content: t } }] });
@@ -51,15 +51,15 @@ test("the usage chunk gives the token counts and no text", () => {
   const events = p.push(
     chunk({ usage: { prompt_tokens: 10, completion_tokens: 20 }, choices: [{ delta: { content: "" }, finish_reason: "stop" }] }),
   );
-  assert.deepEqual(events, [{ type: "usage", promptTokens: 10, completionTokens: 20 }]);
+  assert.deepEqual(events, [{ type: "usage", promptTokens: 10, completionTokens: 20, costUsd: null }]);
 });
 
 test("odd usage values become null instead of discarding the reply", () => {
   const p = createSseParser();
   assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: "10", completion_tokens: -5 } })), [
-    { type: "usage", promptTokens: null, completionTokens: null },
+    { type: "usage", promptTokens: null, completionTokens: null, costUsd: null },
   ]);
-  assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: 7.6 } })), [{ type: "usage", promptTokens: 8, completionTokens: null }]);
+  assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: 7.6 } })), [{ type: "usage", promptTokens: 8, completionTokens: null, costUsd: null }]);
 });
 
 test("a top-level error, or finish_reason 'error', is an error event", () => {
@@ -91,4 +91,35 @@ test("several events in one push come out in order", () => {
 test("a null error field is not an error", () => {
   const p = createSseParser();
   assert.deepEqual(p.push(chunk({ error: null, choices: [{ delta: { content: "ok" } }] })), [{ type: "text", text: "ok" }]);
+});
+
+test("the usage chunk carries the cost OpenRouter reports, untouched", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: 16, completion_tokens: 12, cost: 0.000152 } })), [
+    { type: "usage", promptTokens: 16, completionTokens: 12, costUsd: 0.000152 },
+  ]);
+  assert.deepEqual(p.push(chunk({ usage: { cost: 0 } })), [{ type: "usage", promptTokens: null, completionTokens: null, costUsd: 0 }]);
+});
+
+test("a missing, negative, non-finite or non-number cost becomes null (never a guess)", () => {
+  const p = createSseParser();
+  for (const cost of [undefined, -0.1, "0.5", null, Number.POSITIVE_INFINITY]) {
+    const [event] = p.push(chunk({ usage: { prompt_tokens: 1, completion_tokens: 1, cost } }));
+    assert.equal((event as { costUsd: number | null }).costUsd, null, String(cost));
+  }
+});
+
+test("the cost is kept to six decimals, exactly what the database column stores (so shown equals stored)", () => {
+  const p = createSseParser();
+  const cost = (c: number) => (p.push(chunk({ usage: { prompt_tokens: 1, completion_tokens: 1, cost: c } }))[0] as { costUsd: number | null }).costUsd;
+  assert.equal(cost(0.000152), 0.000152);
+  assert.equal(cost(0.0000004), 0);
+  assert.equal(cost(0.1234567), 0.123457);
+});
+
+test("mergeUsage: a later usage chunk fills gaps but never erases what an earlier one reported", () => {
+  const first = { promptTokens: 10, completionTokens: 20, costUsd: 0.002 };
+  assert.deepEqual(mergeUsage(first, { promptTokens: null, completionTokens: null, costUsd: null }), first);
+  assert.deepEqual(mergeUsage(first, { promptTokens: 11, completionTokens: 21, costUsd: 0.003 }), { promptTokens: 11, completionTokens: 21, costUsd: 0.003 });
+  assert.deepEqual(mergeUsage({ promptTokens: null, completionTokens: null, costUsd: null }, first), first);
 });

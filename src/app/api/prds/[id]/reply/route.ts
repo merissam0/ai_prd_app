@@ -8,6 +8,7 @@ import { configuredModel, OpenRouterError, streamCompletion } from "@/lib/openro
 import { encodeReplyEvent, type ReplyErrorCode } from "@/lib/reply-events";
 import { isJsonRequest, originAllowed } from "@/lib/request-guard";
 import { messageSchema } from "@/lib/schemas";
+import { mergeUsage } from "@/lib/sse";
 
 // The model call (streamed) must end before the function is killed. Next.js needs this as a literal here: keep it
 // equal to MAX_FUNCTION_SECONDS in src/lib/limits.ts, and AI_TIMEOUT_MS below it.
@@ -112,6 +113,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       let model: string | null = null;
       let promptTokens: number | null = null;
       let completionTokens: number | null = null;
+      let costUsd: number | null = null;
       let failed = false;
       let sawDone = false;
       try {
@@ -122,8 +124,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           } else if (event.type === "model") {
             model ??= event.model;
           } else if (event.type === "usage") {
-            promptTokens = event.promptTokens;
-            completionTokens = event.completionTokens;
+            ({ promptTokens, completionTokens, costUsd } = mergeUsage(
+              { promptTokens, completionTokens, costUsd },
+              event,
+            ));
           } else if (event.type === "error") {
             failed = true;
             break;
@@ -154,6 +158,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           model: model ?? configuredModel(),
           promptTokens,
           completionTokens,
+          costUsd,
         });
         // "discarded": another stream saved this PRD's opening review first. The page then shows that one.
         if (outcome === "discarded") console.error("[reply] opening review discarded: one already existed");
