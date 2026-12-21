@@ -109,12 +109,7 @@ async function Thread({
                   {m.prompt_tokens != null && m.completion_tokens != null
                     ? ` · ${m.prompt_tokens.toLocaleString()} in / ${m.completion_tokens.toLocaleString()} out tokens`
                     : ""}
-                  {formatCost(m.cost_usd) && (
-                    <span title="Cost reported by OpenRouter for this reply (the document search is not included)" data-testid="reply-cost">
-                      {" "}
-                      · {formatCost(m.cost_usd)}
-                    </span>
-                  )}
+                  <CostLabel usd={m.cost_usd} />
                 </p>
               )}
             </div>
@@ -128,5 +123,16 @@ async function Thread({
           showStarters={messages.length === 1 && messages[0].role === "assistant"}
         />}
     </div>
+  );
+}
+
+function CostLabel({ usd }: { usd: number | null }) {
+  const text = formatCost(usd);
+  if (!text) return null;
+  return (
+    <span title="Cost reported by OpenRouter for this reply (the document search is not included)" data-testid="reply-cost">
+      {" "}
+      · {text}
+    </span>
   );
 }

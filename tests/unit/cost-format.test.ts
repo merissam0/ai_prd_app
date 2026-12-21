@@ -14,6 +14,12 @@ test("small costs keep four decimals so they are not shown as $0.00", () => {
   assert.equal(formatCost(0.0099), "$0.0099");
 });
 
+test("a real but sub-hundredth-of-a-cent cost is not shown as a true zero", () => {
+  assert.equal(formatCost(0.00004), "<$0.0001");
+  assert.equal(formatCost(0.0000011), "<$0.0001");
+  assert.equal(formatCost(0.00005), "$0.0001");
+});
+
 test("a cent or more shows two decimals", () => {
   assert.equal(formatCost(0.01), "$0.01");
   assert.equal(formatCost(0.1234), "$0.12");

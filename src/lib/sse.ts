@@ -16,9 +16,23 @@ function toTokenCount(n: unknown): number | null {
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
-/** The cost in USD exactly as OpenRouter reported it, or null: never calculated, rounded or guessed. */
+/**
+ * The cost in USD as OpenRouter reported it, or null: never calculated or guessed. Kept to six decimals, the
+ * precision of the database column (messages.cost_usd numeric(12,6)), so what is shown equals what is stored.
+ */
 function toCost(n: unknown): number | null {
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n * 1e6) / 1e6 : null;
+}
+
+export type Usage = { promptTokens: number | null; completionTokens: number | null; costUsd: number | null };
+
+/** A later usage chunk fills gaps and replaces values, but a missing value never erases one already reported. */
+export function mergeUsage(earlier: Usage, later: Usage): Usage {
+  return {
+    promptTokens: later.promptTokens ?? earlier.promptTokens,
+    completionTokens: later.completionTokens ?? earlier.completionTokens,
+    costUsd: later.costUsd ?? earlier.costUsd,
+  };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
