@@ -19,4 +19,34 @@ export const MAX_REPLY_TOKENS = 2_000;
  * reply is billed and a daily reservation used, yet nothing is saved.
  */
 export const MAX_FUNCTION_SECONDS = 60;
+/** The model call must end within this many ms of the START of the request (retrieval, below, uses part of it). */
 export const AI_TIMEOUT_MS = 50_000;
+
+// --- Product documents (RAG). The SQL in supabase/migrations/20261221000000_knowledge.sql must carry the same numbers
+// (tests/unit/knowledge-sql-limits.test.ts checks it). Sizes and counts are starting values, to be tuned on real use.
+export const MAX_DOCS_PER_USER = 20;
+export const MAX_CHUNKS_PER_USER = 400;
+/** Documents a user may add per UTC day (insert-only usage rows, so adding and deleting in a loop cannot reset it). */
+export const DAILY_DOC_UPLOADS = 20;
+export const MIN_DOC_CHARS = 50;
+export const MAX_DOC_CHARS = 60_000;
+export const MAX_DOC_TITLE_CHARS = 120;
+export const CHUNK_TARGET_CHARS = 1_000;
+/** Hard ceiling for one stored chunk (also a CHECK in SQL). */
+export const CHUNK_MAX_CHARS = 2_000;
+/** The opening review searches the library once per PRD section, at most this many sections. */
+export const MAX_QUERY_SECTIONS = 8;
+export const SECTION_MAX_CHARS = 2_000;
+export const MATCHES_PER_QUERY = 4;
+export const MAX_CONTEXT_CHUNKS = 6;
+export const MAX_CONTEXT_CHARS = 6_000;
+/**
+ * Matches below this cosine similarity are dropped. Measured ONCE with openai/text-embedding-3-small on made-up
+ * documents (tests/fixtures/rag, a fictional product): PRD sections that really relate to a document scored 0.52 to
+ * 0.67 against its best passage; a section about unrelated metrics scored at most 0.18 and an unrelated document
+ * never reached the top four; loose matches on a shared product name scored 0.35 to 0.39. 0.40 keeps the first and
+ * drops the rest. Real documents may need a different value: re-measure before trusting it.
+ */
+export const MIN_SIMILARITY = 0.4;
+/** Retrieval (embedding call + searches) gives up after this and the reply runs without documents. */
+export const RETRIEVAL_TIMEOUT_MS = 8_000;

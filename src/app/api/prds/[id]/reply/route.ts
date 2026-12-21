@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getUserOrNull } from "@/lib/auth";
 import { ChatError, prepareReply, saveReply, type PreparedReply } from "@/lib/chat";
 import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
+import { remainingMs } from "@/lib/deadline";
 import { AI_TIMEOUT_MS } from "@/lib/limits";
 import { configuredModel, OpenRouterError, streamCompletion } from "@/lib/openrouter";
 import { encodeReplyEvent, type ReplyErrorCode } from "@/lib/reply-events";
@@ -36,6 +37,8 @@ const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as cons
  * cut off early, or a client that leaves before the model has finished saves nothing.
  */
 export async function POST(request: Request, ctx: { params: Promise<{ id: string }> }): Promise<Response> {
+  const startedAt = Date.now();
+
   // 0. Cross-site requests: Next.js checks Origin for Server Actions but not for Route Handlers.
   const headers = request.headers;
   if (!originAllowed(headers.get("origin"), headers.get("host"), headers.get("x-forwarded-host"))) {
@@ -74,8 +77,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     return problem(500, "unavailable", "Something went wrong. Please try again.");
   }
 
-  // 4. Start the model. The signal ends the call when the client leaves or after AI_TIMEOUT_MS.
-  const timeout = AbortSignal.timeout(AI_TIMEOUT_MS);
+  // 4. Start the model. The signal ends the call when the client leaves or when AI_TIMEOUT_MS since the start of this
+  // request has passed (retrieval in step 3 may have used some of it), so the stream still ends before maxDuration.
+  const timeout = AbortSignal.timeout(remainingMs(startedAt, Date.now(), AI_TIMEOUT_MS));
   const signal = AbortSignal.any([request.signal, timeout]);
   let events: Awaited<ReturnType<typeof streamCompletion>>;
   try {
@@ -100,6 +104,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         }
       };
       const fail = (code: ReplyErrorCode, message: string) => send(encodeReplyEvent({ t: "error", code, message }));
+
+      // The product documents could not be used: say so before the reply starts (the review itself still runs).
+      if (prepared.notice) send(encodeReplyEvent({ t: "notice", message: prepared.notice }));
 
       let text = "";
       let model: string | null = null;

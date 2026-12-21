@@ -1,4 +1,5 @@
 import "server-only";
+import { EMBEDDING_MODEL, parseEmbeddingResponse } from "@/lib/embedding-format";
 import { createSseParser, type StreamEvent } from "@/lib/sse";
 import { MAX_REPLY_TOKENS } from "@/lib/limits";
 
@@ -68,4 +69,32 @@ async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<Str
     // If the consumer stopped early, this also tells OpenRouter we are no longer listening.
     await reader.cancel().catch(() => {});
   }
+}
+
+const EMBEDDING_BATCH = 16;
+
+/**
+ * Turns texts into vectors with OpenRouter, in order, in small batches. `data_collection: "deny"` asks OpenRouter to
+ * use only providers that do not keep the text: the documents are the user's product knowledge. Throws OpenRouterError
+ * (status only) on an HTTP failure and a plain Error when the response is not exactly the vectors asked for.
+ */
+export async function embedTexts(texts: string[], signal: AbortSignal): Promise<number[][]> {
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  if (!apiKey) throw new Error("Missing OPENROUTER_API_KEY");
+  const vectors: number[][] = [];
+  for (let i = 0; i < texts.length; i += EMBEDDING_BATCH) {
+    const batch = texts.slice(i, i + EMBEDDING_BATCH);
+    const res = await fetch("https://openrouter.ai/api/v1/embeddings", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: EMBEDDING_MODEL, input: batch, provider: { data_collection: "deny" } }),
+      signal,
+      cache: "no-store",
+    });
+    if (!res.ok) throw new OpenRouterError(res.status);
+    const parsed = parseEmbeddingResponse(await res.json(), batch.length);
+    if (!parsed) throw new Error("unusable embedding response");
+    vectors.push(...parsed);
+  }
+  return vectors;
 }

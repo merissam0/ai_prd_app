@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/auth-actions";
 
@@ -9,6 +10,9 @@ export async function UserNav() {
 
   return (
     <div className="flex items-center gap-3 text-sm">
+      <Link href="/knowledge" className="text-muted hover:text-foreground">
+        Product documents
+      </Link>
       <span className="hidden text-muted sm:inline">{data.user.email}</span>
       <form action={signOut}>
         <button

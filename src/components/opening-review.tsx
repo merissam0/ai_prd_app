@@ -29,12 +29,15 @@ export function OpeningReview({ prdId, autoStart }: { prdId: string; autoStart: 
   }, [autoStart, prdId, start]);
 
   // Finished (or already existed): show the saved review and take ?start=1 out of the address.
+  // A notice (the documents could not be used) rides along in the address, because this component is replaced by the
+  // saved review and would take it with it.
   const finished = state.status === "done" || (state.status === "error" && state.code === "exists");
+  const docsUnavailable = state.status === "done" && Boolean(state.notice);
   useEffect(() => {
     if (!finished) return;
-    router.replace(`/prds/${prdId}`);
+    router.replace(docsUnavailable ? `/prds/${prdId}?docs=unavailable` : `/prds/${prdId}`);
     router.refresh();
-  }, [finished, prdId, router]);
+  }, [finished, docsUnavailable, prdId, router]);
 
   const busy = state.status === "waiting" || state.status === "streaming";
   return (

@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { deletePrdAction } from "@/app/prds/actions";
 import { MarkdownMessage } from "@/components/markdown-message";
+import { DocsNote } from "@/components/docs-note";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
+import { DocsUnavailableNotice } from "@/components/docs-unavailable-notice";
 import { PERSONA_LABELS } from "@/lib/schemas";
 import { formatModelName } from "@/lib/model-name";
 
@@ -33,8 +35,10 @@ async function Thread({
   const { prd, version } = found;
 
   // ?start=1 is set by the new-PRD form: the review of a brand-new PRD begins by itself.
-  const { start } = await searchParams;
+  const { start, docs } = await searchParams;
   const autoStart = start === "1";
+  // ?docs=unavailable: the first review ran without the product documents (set by OpeningReview). Only this value is read.
+  const docsUnavailable = docs === "unavailable";
 
   return (
     <div className="space-y-6">
@@ -62,12 +66,18 @@ async function Thread({
         </details>
       </div>
 
+      <Suspense fallback={null}>
+        <DocsNote />
+      </Suspense>
+
       <details className="rounded-2xl border border-line bg-surface">
         <summary className="cursor-pointer px-4 py-2 text-sm font-medium">Show PRD text</summary>
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap border-t border-line p-4 font-mono text-xs">
           {version.content}
         </pre>
       </details>
+
+      {docsUnavailable && messages.length > 0 && <DocsUnavailableNotice />}
 
       <div className="space-y-4">
         {messages.length === 0 ? (
@@ -86,6 +96,11 @@ async function Thread({
                 <MarkdownMessage>{m.content}</MarkdownMessage>
               ) : (
                 <p className="whitespace-pre-wrap">{m.content}</p>
+              )}
+              {m.role === "assistant" && m.sources && m.sources.length > 0 && (
+                <p data-testid="sources" className="mt-2 text-xs text-muted">
+                  Documents consulted: {m.sources.join(", ")}
+                </p>
               )}
               {m.role === "assistant" && m.model && (
                 <p className="mt-2 text-xs text-muted">

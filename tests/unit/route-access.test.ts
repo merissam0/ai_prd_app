@@ -38,3 +38,8 @@ test("the landing page at / is open to everyone (it shows a pitch when signed ou
   assert.equal(routeAccess("/", false), "allow");
   assert.equal(routeAccess("/", true), "allow");
 });
+
+test("the product documents page needs a session", () => {
+  assert.equal(routeAccess("/knowledge", false), "login");
+  assert.equal(routeAccess("/knowledge", true), "allow");
+});

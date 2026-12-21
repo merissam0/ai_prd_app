@@ -1,6 +1,8 @@
 import "server-only";
 import { requireUser } from "@/lib/auth";
+import { toVectorLiteral } from "@/lib/embedding-format";
 import { CONTEXT_MESSAGES } from "@/lib/limits";
+import type { Match } from "@/lib/rag-text";
 import type { Persona } from "@/lib/schemas";
 
 // All database access lives here. Each function:
@@ -18,11 +20,13 @@ export type StoredMessage = {
   model: string | null;
   prompt_tokens: number | null;
   completion_tokens: number | null;
+  /** Titles of the product documents consulted for this reply (assistant messages only). */
+  sources: string[] | null;
   created_at: string;
 };
 
 const PRD_COLUMNS = "id, title, persona, created_at";
-const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, created_at";
+const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, sources, created_at";
 
 export async function listPrds(): Promise<PrdSummary[]> {
   const { supabase } = await requireUser();
@@ -139,6 +143,8 @@ export type NewMessage = {
   model?: string;
   promptTokens?: number | null;
   completionTokens?: number | null;
+  /** Titles of the product documents consulted (assistant messages). */
+  sources?: string[];
   /** Explicit so a user message and its reply, saved together, keep their real order. */
   createdAt: Date;
 };
@@ -157,6 +163,7 @@ export async function addMessages(messages: NewMessage[]): Promise<void> {
       model: m.model ?? null,
       prompt_tokens: m.promptTokens ?? null,
       completion_tokens: m.completionTokens ?? null,
+      sources: m.sources && m.sources.length > 0 ? m.sources : null,
       created_at: m.createdAt.toISOString(),
     })),
   );
@@ -187,4 +194,101 @@ export async function deletePrd(prdId: string): Promise<void> {
   const { supabase } = await requireUser();
   const { error } = await supabase.from("prds").delete().eq("id", prdId);
   if (error) throw new Error(`deletePrd failed: ${error.code}`);
+}
+
+// ---------------------------------------------------------------- product documents (RAG)
+
+export type KnowledgeDoc = { id: string; title: string; char_count: number; created_at: string; chunk_count: number };
+
+/** The signed-in user's documents, newest first, each with its number of passages. */
+export async function listKnowledgeDocs(): Promise<KnowledgeDoc[]> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase
+    .from("knowledge_docs")
+    .select("id, title, char_count, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(`listKnowledgeDocs failed: ${error.code}`);
+  // The library is capped (a few hundred chunks), so counting them here is cheap.
+  const { data: chunks, error: chunkError } = await supabase.from("knowledge_chunks").select("doc_id");
+  if (chunkError) throw new Error(`listKnowledgeDocs failed: ${chunkError.code}`);
+  const perDoc = new Map<string, number>();
+  for (const c of chunks as { doc_id: string }[]) perDoc.set(c.doc_id, (perDoc.get(c.doc_id) ?? 0) + 1);
+  return (data as Omit<KnowledgeDoc, "chunk_count">[]).map((d) => ({ ...d, chunk_count: perDoc.get(d.id) ?? 0 }));
+}
+
+/** How many documents the user has (cheap: a count, no rows). */
+export async function countKnowledgeDocs(): Promise<number> {
+  const { supabase } = await requireUser();
+  const { count, error } = await supabase.from("knowledge_docs").select("id", { count: "exact", head: true });
+  if (error) throw new Error(`countKnowledgeDocs failed: ${error.code}`);
+  return count ?? 0;
+}
+
+/** How many passages the user's library holds. Zero means no retrieval work (and no embedding call) is needed. */
+export async function countKnowledgeChunks(): Promise<number> {
+  const { supabase } = await requireUser();
+  const { count, error } = await supabase.from("knowledge_chunks").select("id", { count: "exact", head: true });
+  if (error) throw new Error(`countKnowledgeChunks failed: ${error.code}`);
+  return count ?? 0;
+}
+
+/** Atomically takes one of today's document uploads, or returns false at the daily cap (see reserve_doc_upload). */
+export async function reserveDocUpload(): Promise<boolean> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("reserve_doc_upload");
+  if (error) throw new Error(`reserveDocUpload failed: ${error.code}`);
+  return data === true;
+}
+
+/** Saves a document and its embedded passages. Two inserts, not one transaction: if the passages fail the document is removed again. */
+export async function createKnowledgeDoc(input: {
+  title: string;
+  charCount: number;
+  chunks: { content: string; embedding: number[] }[];
+}): Promise<string> {
+  const { supabase, user } = await requireUser();
+  const { data: doc, error } = await supabase
+    .from("knowledge_docs")
+    .insert({ user_id: user.id, title: input.title, char_count: input.charCount })
+    .select("id")
+    .single();
+  if (error || !doc) throw new Error(`createKnowledgeDoc failed: ${error?.code}`);
+
+  const { error: chunkError } = await supabase.from("knowledge_chunks").insert(
+    input.chunks.map((c, position) => ({
+      user_id: user.id,
+      doc_id: doc.id,
+      position,
+      content: c.content,
+      embedding: toVectorLiteral(c.embedding),
+    })),
+  );
+  if (chunkError) {
+    const { error: cleanupError } = await supabase.from("knowledge_docs").delete().eq("id", doc.id);
+    if (cleanupError) console.error("[data] orphan document cleanup failed:", cleanupError.code);
+    throw new Error(`createKnowledgeDoc chunks failed: ${chunkError.code}`);
+  }
+  return doc.id;
+}
+
+export async function deleteKnowledgeDoc(id: string): Promise<void> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase.from("knowledge_docs").delete().eq("id", id);
+  if (error) throw new Error(`deleteKnowledgeDoc failed: ${error.code}`);
+}
+
+/** The passages of the signed-in user's library closest to one query vector (cosine). Row Level Security scopes it to the caller. */
+export async function matchKnowledgeChunks(embedding: number[], count: number): Promise<Match[]> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("match_knowledge_chunks", {
+    query_embedding: toVectorLiteral(embedding),
+    match_count: count,
+  });
+  if (error) throw new Error(`matchKnowledgeChunks failed: ${error.code}`);
+  return (data as { chunk_id: string; doc_title: string; content: string; similarity: number }[]).map((r) => ({
+    chunkId: r.chunk_id,
+    docTitle: r.doc_title,
+    content: r.content,
+    similarity: r.similarity,
+  }));
 }
