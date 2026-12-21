@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import { HomeCards } from "@/components/home-cards";
 import { Landing } from "@/components/landing";
 import { listPrds } from "@/lib/data";
 import { PERSONA_LABELS } from "@/lib/schemas";
@@ -30,12 +31,10 @@ async function HomeContent() {
   }
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Your PRDs</h1>
-        <Link href="/prds/new" className={ui.btn}>
-          New PRD
-        </Link>
-      </div>
+      <Suspense fallback={<div className="h-32 animate-pulse rounded-2xl bg-accent-soft" aria-hidden="true" />}>
+        <HomeCards />
+      </Suspense>
+      <h1 className="mt-8 text-2xl font-bold tracking-tight">Your PRDs</h1>
       <PrdList />
     </>
   );
