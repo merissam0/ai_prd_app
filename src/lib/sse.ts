@@ -7,13 +7,18 @@
 export type StreamEvent =
   | { type: "text"; text: string }
   | { type: "model"; model: string }
-  | { type: "usage"; promptTokens: number | null; completionTokens: number | null }
+  | { type: "usage"; promptTokens: number | null; completionTokens: number | null; costUsd: number | null }
   | { type: "error" }
   | { type: "done" };
 
 /** Whole, non-negative token count, or null when the provider gave nothing usable. */
 function toTokenCount(n: unknown): number | null {
   return typeof n === "number" && Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+/** The cost in USD exactly as OpenRouter reported it, or null: never calculated, rounded or guessed. */
+function toCost(n: unknown): number | null {
+  return typeof n === "number" && Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -35,6 +40,7 @@ function eventsFromJson(json: unknown): StreamEvent[] {
       type: "usage",
       promptTokens: toTokenCount(json.usage.prompt_tokens),
       completionTokens: toTokenCount(json.usage.completion_tokens),
+      costUsd: toCost(json.usage.cost),
     });
   }
   if (json.error != null || choice?.finish_reason === "error") events.push({ type: "error" });

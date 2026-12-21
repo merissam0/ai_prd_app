@@ -112,6 +112,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       let model: string | null = null;
       let promptTokens: number | null = null;
       let completionTokens: number | null = null;
+      let costUsd: number | null = null;
       let failed = false;
       let sawDone = false;
       try {
@@ -124,6 +125,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           } else if (event.type === "usage") {
             promptTokens = event.promptTokens;
             completionTokens = event.completionTokens;
+            costUsd = event.costUsd;
           } else if (event.type === "error") {
             failed = true;
             break;
@@ -154,6 +156,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
           model: model ?? configuredModel(),
           promptTokens,
           completionTokens,
+          costUsd,
         });
         // "discarded": another stream saved this PRD's opening review first. The page then shows that one.
         if (outcome === "discarded") console.error("[reply] opening review discarded: one already existed");

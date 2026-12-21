@@ -51,15 +51,15 @@ test("the usage chunk gives the token counts and no text", () => {
   const events = p.push(
     chunk({ usage: { prompt_tokens: 10, completion_tokens: 20 }, choices: [{ delta: { content: "" }, finish_reason: "stop" }] }),
   );
-  assert.deepEqual(events, [{ type: "usage", promptTokens: 10, completionTokens: 20 }]);
+  assert.deepEqual(events, [{ type: "usage", promptTokens: 10, completionTokens: 20, costUsd: null }]);
 });
 
 test("odd usage values become null instead of discarding the reply", () => {
   const p = createSseParser();
   assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: "10", completion_tokens: -5 } })), [
-    { type: "usage", promptTokens: null, completionTokens: null },
+    { type: "usage", promptTokens: null, completionTokens: null, costUsd: null },
   ]);
-  assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: 7.6 } })), [{ type: "usage", promptTokens: 8, completionTokens: null }]);
+  assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: 7.6 } })), [{ type: "usage", promptTokens: 8, completionTokens: null, costUsd: null }]);
 });
 
 test("a top-level error, or finish_reason 'error', is an error event", () => {
@@ -91,4 +91,20 @@ test("several events in one push come out in order", () => {
 test("a null error field is not an error", () => {
   const p = createSseParser();
   assert.deepEqual(p.push(chunk({ error: null, choices: [{ delta: { content: "ok" } }] })), [{ type: "text", text: "ok" }]);
+});
+
+test("the usage chunk carries the cost OpenRouter reports, untouched", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.push(chunk({ usage: { prompt_tokens: 16, completion_tokens: 12, cost: 0.000152 } })), [
+    { type: "usage", promptTokens: 16, completionTokens: 12, costUsd: 0.000152 },
+  ]);
+  assert.deepEqual(p.push(chunk({ usage: { cost: 0 } })), [{ type: "usage", promptTokens: null, completionTokens: null, costUsd: 0 }]);
+});
+
+test("a missing, negative, non-finite or non-number cost becomes null (never a guess)", () => {
+  const p = createSseParser();
+  for (const cost of [undefined, -0.1, "0.5", null, Number.POSITIVE_INFINITY]) {
+    const [event] = p.push(chunk({ usage: { prompt_tokens: 1, completion_tokens: 1, cost } }));
+    assert.equal((event as { costUsd: number | null }).costUsd, null, String(cost));
+  }
 });

@@ -97,7 +97,7 @@ export async function prepareReply(prdId: string, userMessage?: string): Promise
  */
 export async function saveReply(
   p: PreparedReply,
-  reply: { content: string; model: string; promptTokens: number | null; completionTokens: number | null },
+  reply: { content: string; model: string; promptTokens: number | null; completionTokens: number | null; costUsd: number | null },
 ): Promise<"saved" | "discarded"> {
   if (p.isOpeningReview) {
     const now = await listContextMessages(p.prdId);
@@ -116,6 +116,7 @@ export async function saveReply(
       model: reply.model,
       promptTokens: reply.promptTokens,
       completionTokens: reply.completionTokens,
+      costUsd: reply.costUsd,
       sources: p.sources,
       createdAt: new Date(),
     },

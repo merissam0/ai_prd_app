@@ -20,13 +20,15 @@ export type StoredMessage = {
   model: string | null;
   prompt_tokens: number | null;
   completion_tokens: number | null;
+  /** The cost OpenRouter reported for this reply in USD; null for older replies or when none was reported. */
+  cost_usd: number | null;
   /** Titles of the product documents consulted for this reply (assistant messages only). */
   sources: string[] | null;
   created_at: string;
 };
 
 const PRD_COLUMNS = "id, title, persona, created_at";
-const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, sources, created_at";
+const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, cost_usd, sources, created_at";
 
 export async function listPrds(): Promise<PrdSummary[]> {
   const { supabase } = await requireUser();
@@ -143,6 +145,7 @@ export type NewMessage = {
   model?: string;
   promptTokens?: number | null;
   completionTokens?: number | null;
+  costUsd?: number | null;
   /** Titles of the product documents consulted (assistant messages). */
   sources?: string[];
   /** Explicit so a user message and its reply, saved together, keep their real order. */
@@ -163,6 +166,7 @@ export async function addMessages(messages: NewMessage[]): Promise<void> {
       model: m.model ?? null,
       prompt_tokens: m.promptTokens ?? null,
       completion_tokens: m.completionTokens ?? null,
+      cost_usd: m.costUsd ?? null,
       sources: m.sources && m.sources.length > 0 ? m.sources : null,
       created_at: m.createdAt.toISOString(),
     })),
