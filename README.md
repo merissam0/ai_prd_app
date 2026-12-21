@@ -113,7 +113,7 @@ Where each handed-in item lives:
 
 ### Merged pull requests in the development repository
 
-Titles and dates come from the repository's merged pull requests (26 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports; #20 only merged histories and a screenshot).
+Titles and dates come from the repository's merged pull requests (27 at the time of writing). The last column links the `ai-code-reviewer` (or, for #13, security scan) report saved in this repository; "none recorded" means no report file exists for that PR (for #2, the fixes answered the PR #1 reports; #20 only merged histories and a screenshot).
 
 | PR | Title | Merged | Review report |
 |---|---|---|---|
@@ -143,12 +143,13 @@ Titles and dates come from the repository's merged pull requests (26 at the time
 | [#24](https://github.com/merissam0/ai_prd_app/pull/24) | feat: stream AI replies | 2026-12-19 | [report](docs/reviews/2026-12-19-streaming-review.md) |
 | [#25](https://github.com/merissam0/ai_prd_app/pull/25) | docs: add PRs #23 and #24 to the merged pull request table | 2026-12-19 | none recorded |
 | [#26](https://github.com/merissam0/ai_prd_app/pull/26) | feat: product documents (classic RAG) | 2026-12-21 | [report](docs/reviews/2026-12-21-rag-review.md) |
+| [#27](https://github.com/merissam0/ai_prd_app/pull/27) | docs: add PRs #25 and #26 to the merged pull request table | 2026-12-21 | none recorded |
 
 Optional tasks done: **model shown per reply** (each reply shows a readable model name and its token counts when they were recorded), **streaming replies** (see "How the AI feature works"), **deployed to Vercel** (the live URL above), **Playwright tests** (`npm run test:e2e`, see "Browser tests"), **classic RAG over the user's product documents** (see "How the AI feature works"), and the **cross-user privacy tests** (`tests/integration/`, now also covering the documents). Not done: a cost estimate or remaining-replies indicator (token counts are shown; the daily cap itself is enforced in the database), agentic RAG. Image attachments (multimodal input) were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
 
-Each feature went on its own branch and merged through a pull request (26 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (a public repository). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
+Each feature went on its own branch and merged through a pull request (27 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (a public repository). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
 ## Not built, and known limits
 
