@@ -15,7 +15,7 @@ The AI feature exists to help one kind of user (a PM about to share a near-final
 - **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
 - **Get an opening review**, written onto the page as the model produces it (streaming): the biggest gaps first (each with a severity pill, the quoted PRD passage, why it matters and a suggested fix), then questions to answer before sharing, then what is solid.
 - **Keep talking**: three starter prompts appear after the review; follow-up replies stream in too and are rendered as formatted Markdown. Every reply shows the model (as a readable name such as "Claude Sonnet 5.5 (Anthropic)", with the raw OpenRouter slug on hover) and its token counts.
-- **Product documents** (`/knowledge`): add documents about your existing product (paste text or choose a PDF; text only). The reviewer searches them and uses the passages that match your PRD, so it can spot conflicts with how the product works today. Each reply ends with "Documents consulted: …". Your library is private to you and applies to all your PRDs.
+- **Product documents** (`/knowledge`): add documents about your existing product (paste text or choose a PDF; text only). The reviewer searches them and uses the passages that match your PRD, so it can spot conflicts with how the product works today. When passages matched, the reply ends with "Documents consulted: …". Your library is private to you and applies to all your PRDs.
 - **Delete a PRD** and its conversation (hard delete, behind a confirmation).
 - **Light and dark theme** with a header toggle; a signed-out landing page at `/`.
 

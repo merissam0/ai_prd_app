@@ -5,6 +5,9 @@ import { listKnowledgeDocs } from "@/lib/data";
 import { DAILY_DOC_UPLOADS, MAX_CHUNKS_PER_USER, MAX_DOCS_PER_USER, MAX_DOC_CHARS } from "@/lib/limits";
 import { ui } from "@/lib/ui";
 
+// The add-document Server Action runs under this page: allow it the embedding time (30 s) plus saving.
+export const maxDuration = 60;
+
 export default function KnowledgePage() {
   return (
     <div className="space-y-6">

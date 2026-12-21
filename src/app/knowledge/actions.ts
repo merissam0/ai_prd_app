@@ -4,9 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { CREDITS_MESSAGE, classifyOpenRouterStatus } from "@/lib/ai-errors";
 import { requireUser } from "@/lib/auth";
-import { createKnowledgeDoc, deleteKnowledgeDoc, listKnowledgeDocs, reserveDocUpload } from "@/lib/data";
+import {
+  countKnowledgeChunks,
+  countKnowledgeDocs,
+  createKnowledgeDoc,
+  deleteKnowledgeDoc,
+  reserveDocUpload,
+} from "@/lib/data";
 import { knowledgeDocSchema } from "@/lib/knowledge-schema";
-import { DAILY_DOC_UPLOADS, MAX_DOCS_PER_USER } from "@/lib/limits";
+import { DAILY_DOC_UPLOADS, MAX_CHUNKS_PER_USER, MAX_DOCS_PER_USER } from "@/lib/limits";
 import { OpenRouterError, embedTexts } from "@/lib/openrouter";
 import { chunkText } from "@/lib/rag-text";
 import type { FormState } from "@/lib/schemas";
@@ -21,16 +27,19 @@ export async function addKnowledgeDocAction(_prev: FormState, formData: FormData
   const parsed = knowledgeDocSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0].message, values: raw };
 
-  if ((await listKnowledgeDocs()).length >= MAX_DOCS_PER_USER) {
+  if ((await countKnowledgeDocs()) >= MAX_DOCS_PER_USER) {
     return { error: `You can keep up to ${MAX_DOCS_PER_USER} documents. Delete one to add another.`, values: raw };
+  }
+  const chunks = chunkText(parsed.data.content);
+  if (chunks.length === 0) return { error: "That document has no text to use.", values: raw };
+  // Friendly check before anything is paid or reserved (the database trigger stays the real limit).
+  if ((await countKnowledgeChunks()) + chunks.length > MAX_CHUNKS_PER_USER) {
+    return { error: "Your library is full. Delete a document to add another.", values: raw };
   }
   // Reserved BEFORE the paid embedding call; adding and deleting in a loop cannot reset it.
   if (!(await reserveDocUpload())) {
     return { error: `Daily limit of ${DAILY_DOC_UPLOADS} documents added reached. Try again tomorrow (UTC).`, values: raw };
   }
-
-  const chunks = chunkText(parsed.data.content);
-  if (chunks.length === 0) return { error: "That document has no text to use.", values: raw };
 
   try {
     const vectors = await embedTexts(
@@ -49,7 +58,7 @@ export async function addKnowledgeDocAction(_prev: FormState, formData: FormData
       return { error: CREDITS_MESSAGE, values: raw };
     }
     if (err instanceof Error && err.message.includes("23514")) {
-      return { error: "Your library is full. Delete a document to add another.", values: raw };
+      return { error: "A storage limit was reached (documents or passages). Delete a document and try again.", values: raw };
     }
     return { error: "The document could not be processed right now, so nothing was saved. Please try again.", values: raw };
   }

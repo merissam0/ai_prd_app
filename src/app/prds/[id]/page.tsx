@@ -7,7 +7,7 @@ import { DocsNote } from "@/components/docs-note";
 import { MessageForm } from "@/components/message-form";
 import { OpeningReview } from "@/components/opening-review";
 import { getPrdWithLatestVersion, listMessages } from "@/lib/data";
-import { DOCS_UNAVAILABLE_NOTICE } from "@/lib/reply-state";
+import { DocsUnavailableNotice } from "@/components/docs-unavailable-notice";
 import { PERSONA_LABELS } from "@/lib/schemas";
 import { formatModelName } from "@/lib/model-name";
 
@@ -77,11 +77,7 @@ async function Thread({
         </pre>
       </details>
 
-      {docsUnavailable && messages.length > 0 && (
-        <p role="status" className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-text">
-          {DOCS_UNAVAILABLE_NOTICE}
-        </p>
-      )}
+      {docsUnavailable && messages.length > 0 && <DocsUnavailableNotice />}
 
       <div className="space-y-4">
         {messages.length === 0 ? (

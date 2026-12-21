@@ -113,11 +113,11 @@ export function sourcesOf(matches: Match[]): string[] {
   return [...new Set(matches.map((m) => m.docTitle))];
 }
 
-/** Stops stored text from closing or opening the prompt's wrapper tags (a mitigation, like the PRD's). */
-function neutralise(text: string) {
+/** Stops text (a PRD or a stored document) from closing or opening the prompt's wrapper tags. A mitigation, not a guarantee. */
+export function neutralise(text: string) {
   return text.replace(/<(\s*\/?\s*)(product_context|doc|prd)/gi, "&lt;$1$2");
 }
-const attribute = (title: string) => title.replace(/\s+/g, " ").replace(/[<>"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const attribute = (title: string) => title.replace(/\s+/g, " ").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** The block added to the system prompt: reference material about the existing product. Empty when nothing matched. */
 export function buildContextBlock(matches: Match[]): string {

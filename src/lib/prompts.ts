@@ -1,4 +1,5 @@
 import "server-only";
+import { neutralise } from "@/lib/rag-text";
 import type { Persona } from "@/lib/schemas";
 
 const BASE = `You are a reviewer helping a product manager stress-test a nearly finished PRD before it goes to review. You are on the PM's side: direct and specific, never harsh, and you treat the conversation as a collaboration.
@@ -23,7 +24,7 @@ const LENSES: Record<Persona, string> = {
  * only *asked* to treat the PRD as data, and the worst case affects only the author's own session.
  */
 function neutraliseTags(text: string) {
-  return text.replace(/<(\s*\/?\s*)prd/gi, "&lt;$1prd");
+  return neutralise(text); // also covers the <product_context> and <doc> wrappers, so a PRD cannot forge documents
 }
 
 /** `contextBlock` is the already fenced <product_context> text from buildContextBlock (empty when nothing matched). */
