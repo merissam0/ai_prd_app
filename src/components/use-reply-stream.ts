@@ -9,7 +9,7 @@ const GENERIC_ERROR = "Something went wrong. Please try again.";
 
 /**
  * Runs one streaming reply against POST /api/prds/<id>/reply and exposes its state.
- * `start()` with no argument asks for the opening review; `start(text)` sends a follow-up. It resolves to true only
+ * `start()` with no argument asks for the opening review; `start(text, image?)` sends a follow-up (optionally with one image). It resolves to true only
  * when the reply finished and was saved.
  * Text is shown at most once per animation frame, so a fast stream does not re-render the page for every word.
  */
@@ -43,17 +43,24 @@ export function useReplyStream(prdId: string) {
   );
 
   const start = useCallback(
-    async (content?: string): Promise<boolean> => {
+    async (content?: string, image?: Blob): Promise<boolean> => {
       if (running.current) return false; // a second click or a double submit must not make a second request
       running.current = true;
       const abort = new AbortController();
       controller.current = abort;
       dispatch({ type: "start" });
       try {
+        // With an image the body is multipart (the browser sets the Content-Type and boundary); otherwise JSON.
+        let form: FormData | null = null;
+        if (image && content !== undefined) {
+          form = new FormData();
+          form.set("content", content);
+          form.set("image", image, "image");
+        }
         const res = await fetch(`/api/prds/${prdId}/reply`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(content === undefined ? {} : { content }),
+          headers: form ? undefined : { "Content-Type": "application/json" },
+          body: form ?? JSON.stringify(content === undefined ? {} : { content }),
           signal: abort.signal,
           redirect: "follow",
         });

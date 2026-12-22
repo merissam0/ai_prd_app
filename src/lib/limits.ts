@@ -50,3 +50,22 @@ export const MAX_CONTEXT_CHARS = 6_000;
 export const MIN_SIMILARITY = 0.4;
 /** Retrieval (embedding call + searches) gives up after this and the reply runs without documents. */
 export const RETRIEVAL_TIMEOUT_MS = 8_000;
+
+// --- Images on messages. The SQL in supabase/migrations/20261222010000_message_images.sql carries the same numbers
+// (tests/unit/image-sql-limits.test.ts checks it).
+/** Messages with an image a user may keep (a database trigger; deleting a PRD frees its images). */
+export const MAX_IMAGES_PER_USER = 100;
+/** The largest image stored, after the browser has resized it (also the bucket's file size limit). */
+export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+/** The largest original the browser will try to resize; anything bigger is refused with a message. */
+export const MAX_IMAGE_ORIGINAL_BYTES = 15 * 1024 * 1024;
+export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export type ImageMime = (typeof IMAGE_MIME_TYPES)[number];
+/** Images sent to the model in one request: the newest ones in the thread. Older ones become a text note. */
+export const MAX_IMAGES_SENT = 4;
+/**
+ * The browser shrinks the longest side to this many pixels before upload. ASSUMPTION, not verified against the model's
+ * documentation (the docs tool was unavailable): larger images are normally downscaled by providers anyway, so this
+ * mostly saves upload size and cost.
+ */
+export const MAX_IMAGE_LONG_SIDE = 1568;

@@ -1,18 +1,23 @@
 import { z } from "zod";
 import { getUserOrNull } from "@/lib/auth";
 import { ChatError, prepareReply, saveReply, type PreparedReply } from "@/lib/chat";
-import { classifyOpenRouterStatus, CREDITS_MESSAGE } from "@/lib/ai-errors";
+import { classifyOpenRouterStatus, CREDITS_MESSAGE, IMAGE_UNSUPPORTED_MESSAGE, isImageRejection } from "@/lib/ai-errors";
+import { sniffImage } from "@/lib/image-rules";
 import { remainingMs } from "@/lib/deadline";
-import { AI_TIMEOUT_MS } from "@/lib/limits";
+import { AI_TIMEOUT_MS, MAX_IMAGE_BYTES } from "@/lib/limits";
 import { configuredModel, OpenRouterError, streamCompletion } from "@/lib/openrouter";
 import { encodeReplyEvent, type ReplyErrorCode } from "@/lib/reply-events";
-import { isJsonRequest, originAllowed } from "@/lib/request-guard";
+import { originAllowed, requestKind } from "@/lib/request-guard";
+import type { ImageMime } from "@/lib/limits";
 import { messageSchema } from "@/lib/schemas";
 import { mergeUsage } from "@/lib/sse";
 
 // The model call (streamed) must end before the function is killed. Next.js needs this as a literal here: keep it
 // equal to MAX_FUNCTION_SECONDS in src/lib/limits.ts, and AI_TIMEOUT_MS below it.
 export const maxDuration = 60;
+
+/** Room for the message text and the multipart framing around an image of MAX_IMAGE_BYTES. */
+const MULTIPART_MARGIN_BYTES = 64 * 1024;
 
 const UNAVAILABLE = "The AI reviewer is unavailable right now. Please try again.";
 const SAVE_FAILED = "The reply was written but could not be saved. Please try again.";
@@ -29,7 +34,7 @@ function closeQuietly(controller: ReadableStreamDefaultController<Uint8Array>) {
   }
 }
 
-const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as const;
+const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429, imagelimit: 409 } as const;
 
 /**
  * Streams the reviewer's reply for one PRD: the opening review (no body content) or a follow-up ({ content }).
@@ -45,7 +50,10 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   if (!originAllowed(headers.get("origin"), headers.get("host"), headers.get("x-forwarded-host"))) {
     return problem(403, "forbidden", "That request was not allowed.");
   }
-  if (!isJsonRequest(headers.get("content-type"))) return problem(415, "invalid", "That request could not be read.");
+  const kind = requestKind(headers.get("content-type"));
+  if (!kind) return problem(415, "invalid", "That request could not be read.");
+  // A cross-site HTML form can send multipart (JSON it cannot), so for multipart the Origin header must be present too.
+  if (kind === "multipart" && headers.get("origin") === null) return problem(403, "forbidden", "That request was not allowed.");
 
   // 1. Who is this? (A redirect would hand fetch() an HTML page, so no requireUser() here.)
   if (!(await getUserOrNull())) return problem(401, "signin", "Please sign in again.");
@@ -53,14 +61,37 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   // 2. Validate the input.
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return problem(404, "notfound", "That PRD could not be found.");
-  let body: unknown = {};
+  // Refuse an obviously oversized body before reading it (formData() buffers the whole body). The margin covers the
+  // form's own framing and the message text.
+  const declaredLength = Number(headers.get("content-length"));
+  if (kind === "multipart" && declaredLength > MAX_IMAGE_BYTES + MULTIPART_MARGIN_BYTES) {
+    return problem(413, "invalid", "That image is too large.");
+  }
+  let rawContent: unknown;
+  let image: { bytes: Uint8Array; mime: ImageMime } | undefined;
   try {
-    const text = await request.text();
-    if (text.trim() !== "") body = JSON.parse(text);
+    if (kind === "json") {
+      const text = await request.text();
+      const body: unknown = text.trim() !== "" ? JSON.parse(text) : {};
+      rawContent = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : undefined;
+    } else {
+      const form = await request.formData();
+      const content = form.get("content");
+      rawContent = typeof content === "string" ? content : undefined;
+      const file = form.get("image");
+      if (file !== null) {
+        if (typeof file === "string") return problem(400, "invalid", "That request could not be read.");
+        if (rawContent === undefined) return problem(400, "invalid", "An image can only be sent with a message.");
+        if (file.size > MAX_IMAGE_BYTES) return problem(413, "invalid", "That image is too large.");
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const mime = sniffImage(bytes); // the file's own bytes decide; its declared type and name are ignored
+        if (!mime) return problem(400, "invalid", "That file is not a PNG, JPEG or WebP image.");
+        image = { bytes, mime };
+      }
+    }
   } catch {
     return problem(400, "invalid", "That request could not be read.");
   }
-  const rawContent = typeof body === "object" && body !== null ? (body as { content?: unknown }).content : undefined;
   let userMessage: string | undefined;
   if (rawContent !== undefined) {
     const parsed = messageSchema.shape.content.safeParse(rawContent);
@@ -71,7 +102,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   // 3. Everything that must hold before the model is called, ending with the atomic daily-slot reservation.
   let prepared: PreparedReply;
   try {
-    prepared = await prepareReply(id, userMessage);
+    prepared = await prepareReply(id, userMessage, image);
   } catch (err) {
     if (err instanceof ChatError) return problem(STATUS_FOR_CHAT_ERROR[err.code], err.code, err.userMessage);
     console.error("[reply] prepare failed:", err instanceof Error ? err.message : "unknown error");
@@ -89,6 +120,9 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     console.error("[reply] LLM call failed:", err instanceof OpenRouterError ? `status ${err.status}` : "unknown error");
     if (err instanceof OpenRouterError && classifyOpenRouterStatus(err.status) === "credits") {
       return problem(402, "credits", CREDITS_MESSAGE);
+    }
+    if (err instanceof OpenRouterError && isImageRejection(err.status, prepared.requestHasImages)) {
+      return problem(422, "invalid", IMAGE_UNSUPPORTED_MESSAGE);
     }
     return problem(502, "unavailable", UNAVAILABLE);
   }

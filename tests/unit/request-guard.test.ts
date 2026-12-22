@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isJsonRequest, originAllowed } from "../../src/lib/request-guard.ts";
+import { originAllowed, requestKind } from "../../src/lib/request-guard.ts";
 
 test("a request from the app's own origin is allowed", () => {
   assert.equal(originAllowed("https://ai-prd-app.vercel.app", "ai-prd-app.vercel.app", null), true);
@@ -25,10 +25,12 @@ test("no Origin header (not a browser form or fetch) is allowed: the session coo
   assert.equal(originAllowed(null, "ai-prd-app.vercel.app", null), true);
 });
 
-test("only application/json bodies are accepted", () => {
-  assert.equal(isJsonRequest("application/json"), true);
-  assert.equal(isJsonRequest("application/json; charset=utf-8"), true);
-  assert.equal(isJsonRequest("text/plain"), false);
-  assert.equal(isJsonRequest("multipart/form-data; boundary=x"), false);
-  assert.equal(isJsonRequest(null), false);
+
+test("requestKind: JSON and multipart are accepted, anything else is not", () => {
+  assert.equal(requestKind("application/json"), "json");
+  assert.equal(requestKind("application/json; charset=utf-8"), "json");
+  assert.equal(requestKind("multipart/form-data; boundary=----x"), "multipart");
+  assert.equal(requestKind("text/plain"), null);
+  assert.equal(requestKind("application/x-www-form-urlencoded"), null);
+  assert.equal(requestKind(null), null);
 });

@@ -1,7 +1,9 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { requireUser } from "@/lib/auth";
 import { toVectorLiteral } from "@/lib/embedding-format";
-import { CONTEXT_MESSAGES } from "@/lib/limits";
+import { extensionFor } from "@/lib/image-rules";
+import { CONTEXT_MESSAGES, type ImageMime } from "@/lib/limits";
 import type { Match } from "@/lib/rag-text";
 import type { Persona } from "@/lib/schemas";
 
@@ -22,13 +24,16 @@ export type StoredMessage = {
   completion_tokens: number | null;
   /** The cost OpenRouter reported for this reply in USD; null for older replies or when none was reported. */
   cost_usd: number | null;
+  /** Storage path and type of the image attached to this (user) message, if any. */
+  image_path: string | null;
+  image_mime: string | null;
   /** Titles of the product documents consulted for this reply (assistant messages only). */
   sources: string[] | null;
   created_at: string;
 };
 
 const PRD_COLUMNS = "id, title, persona, created_at";
-const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, cost_usd, sources, created_at";
+const MESSAGE_COLUMNS = "id, role, persona, content, model, prompt_tokens, completion_tokens, cost_usd, image_path, image_mime, sources, created_at";
 
 export async function listPrds(): Promise<PrdSummary[]> {
   const { supabase } = await requireUser();
@@ -137,6 +142,10 @@ export async function createPrd(input: {
 }
 
 export type NewMessage = {
+  /** Set when the id must be known before saving (an image is stored under the message id). */
+  id?: string;
+  imagePath?: string;
+  imageMime?: string;
   prdId: string;
   versionId: string;
   role: "user" | "assistant";
@@ -157,6 +166,10 @@ export async function addMessages(messages: NewMessage[]): Promise<void> {
   const { supabase, user } = await requireUser();
   const { error } = await supabase.from("messages").insert(
     messages.map((m) => ({
+      // Every row gets an id here: in one bulk insert, a row without the key would be sent as NULL, not the default.
+      id: m.id ?? randomUUID(),
+      image_path: m.imagePath ?? null,
+      image_mime: m.imageMime ?? null,
       user_id: user.id,
       prd_id: m.prdId,
       version_id: m.versionId,
@@ -196,8 +209,73 @@ export async function countPrds(): Promise<number> {
 
 export async function deletePrd(prdId: string): Promise<void> {
   const { supabase } = await requireUser();
+  // The stored images are not removed by the database cascade: list them first, delete the PRD, then clean up.
+  const { data: imageRows, error: listError } = await supabase
+    .from("messages")
+    .select("image_path")
+    .eq("prd_id", prdId)
+    .not("image_path", "is", null);
+  // Without the list the images could never be found again, so do not delete the PRD blind.
+  if (listError) throw new Error(`deletePrd failed: ${listError.code}`);
   const { error } = await supabase.from("prds").delete().eq("id", prdId);
   if (error) throw new Error(`deletePrd failed: ${error.code}`);
+  const paths = (imageRows ?? []).flatMap((r) => (typeof r.image_path === "string" ? [r.image_path] : []));
+  if (paths.length > 0) await removeMessageImages(paths); // best effort: the PRD is already gone
+}
+
+// ---------------------------------------------------------------- message images (private bucket, owner folder)
+
+const IMAGE_BUCKET = "message-images";
+
+/** Stores an image under <user id>/<prd id>/<message id>.<ext> as the signed-in user; returns the path. */
+export async function uploadMessageImage(input: {
+  prdId: string;
+  messageId: string;
+  bytes: Uint8Array;
+  mime: ImageMime;
+}): Promise<string> {
+  const { supabase, user } = await requireUser();
+  const path = `${user.id}/${input.prdId}/${input.messageId}.${extensionFor(input.mime)}`;
+  const { error } = await supabase.storage.from(IMAGE_BUCKET).upload(path, input.bytes, { contentType: input.mime, upsert: false });
+  if (error) throw new Error(`uploadMessageImage failed: ${error.name}`);
+  return path;
+}
+
+/** The image's bytes, or null when it is missing or not the signed-in user's (storage policies decide). */
+export async function downloadMessageImage(path: string): Promise<Uint8Array | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.storage.from(IMAGE_BUCKET).download(path);
+  if (error || !data) return null;
+  return new Uint8Array(await data.arrayBuffer());
+}
+
+/** Best effort: failures are logged by name and never thrown (the caller has already done what matters). */
+export async function removeMessageImages(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.storage.from(IMAGE_BUCKET).remove(paths);
+    if (error) console.error("[data] removing message images failed:", error.name);
+  } catch {
+    // requireUser() redirects (throws) on a dead session; cleanup must never replace the caller's own outcome.
+    console.error("[data] removing message images failed: no valid session");
+  }
+}
+
+/** How many messages with an image the signed-in user has (for the friendly check before the paid call). */
+export async function countMessageImages(): Promise<number> {
+  const { supabase } = await requireUser();
+  const { count, error } = await supabase.from("messages").select("id", { count: "exact", head: true }).not("image_path", "is", null);
+  if (error) throw new Error(`countMessageImages failed: ${error.code}`);
+  return count ?? 0;
+}
+
+/** The stored path and type of one message's image, or null (no image, or not the signed-in user's message). */
+export async function getMessageImage(messageId: string): Promise<{ path: string; mime: string } | null> {
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.from("messages").select("image_path, image_mime").eq("id", messageId).maybeSingle();
+  if (error) throw new Error(`getMessageImage failed: ${error.code}`);
+  return data?.image_path && data.image_mime ? { path: data.image_path, mime: data.image_mime } : null;
 }
 
 // ---------------------------------------------------------------- product documents (RAG)

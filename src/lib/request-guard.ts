@@ -13,7 +13,13 @@ export function originAllowed(origin: string | null, host: string | null, forwar
   return originHost === host || originHost === forwardedHost;
 }
 
-/** A cross-site HTML form can only send form-like content types; requiring JSON rules those out. */
-export function isJsonRequest(contentType: string | null): boolean {
-  return (contentType ?? "").toLowerCase().startsWith("application/json");
+/**
+ * What kind of body a request declares. JSON cannot be sent by a cross-site HTML form; multipart can, so the caller
+ * must also require a matching Origin header for it (see originAllowed, which lets a missing Origin through).
+ */
+export function requestKind(contentType: string | null): "json" | "multipart" | null {
+  const type = (contentType ?? "").toLowerCase();
+  if (type.startsWith("application/json")) return "json";
+  if (type.startsWith("multipart/form-data")) return "multipart";
+  return null;
 }

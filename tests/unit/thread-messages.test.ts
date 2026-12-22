@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildThreadMessages, mayStillSave } from "../../src/lib/thread-messages.ts";
+import { buildThreadMessages, IMAGE_MARKER, imagesToSend, mayStillSave } from "../../src/lib/thread-messages.ts";
 
 const base = { system: "SYS", openingInstruction: "OPEN" };
 
@@ -56,4 +56,63 @@ test("an opening review may be saved only while the thread is still empty", () =
 
 test("a follow-up reply may always be saved", () => {
   for (const messagesNow of [0, 1, 7]) assert.equal(mayStillSave({ isOpeningReview: false, messagesNow }), true);
+});
+
+// ---- images
+
+const png = (n: number) => `data:image/png;base64,IMG${n}`;
+const userWith = (n: number) => ({ role: "user" as const, content: `q${n}`, hasImage: true, imageDataUrl: png(n) });
+const reply = (n: number) => ({ role: "assistant" as const, content: `a${n}` });
+
+test("imagesToSend: the newest images fit in MAX_IMAGES_SENT, leaving room for the new one", () => {
+  // history flags: images at positions 0, 2, 4, 6, 8 (five); a new image takes one slot, so the newest three history ones are sent
+  const flags = [true, false, true, false, true, false, true, false, true];
+  assert.deepEqual(imagesToSend(flags, true), [4, 6, 8]);
+  assert.deepEqual(imagesToSend(flags, false), [2, 4, 6, 8]);
+  assert.deepEqual(imagesToSend([false, false], true), []);
+});
+
+test("a history message with a sent image becomes a text part plus an image part", () => {
+  const out = buildThreadMessages({ ...base, history: [userWith(1), reply(1)], userMessage: "next" });
+  assert.deepEqual(out[1], {
+    role: "user",
+    content: [
+      { type: "text", text: "q1" },
+      { type: "image_url", image_url: { url: png(1) } },
+    ],
+  });
+  assert.equal(out[2].content, "a1", "assistant content stays plain text");
+});
+
+test("an image that is no longer sent leaves its text and a marker", () => {
+  const old = { role: "user" as const, content: "see this", hasImage: true };
+  const out = buildThreadMessages({ ...base, history: [old, reply(1)], userMessage: "next" });
+  assert.equal(out[1].content, `see this\n\n${IMAGE_MARKER}`);
+});
+
+test("the new message carries its image as a part", () => {
+  const out = buildThreadMessages({
+    ...base,
+    history: [{ role: "assistant", content: "REVIEW" }],
+    userMessage: "what is this?",
+    userImageDataUrl: png(9),
+  });
+  assert.deepEqual(out.at(-1), {
+    role: "user",
+    content: [
+      { type: "text", text: "what is this?" },
+      { type: "image_url", image_url: { url: png(9) } },
+    ],
+  });
+});
+
+test("an assistant message never gets an image part, even if flagged by mistake", () => {
+  const odd = { role: "assistant" as const, content: "a", hasImage: true, imageDataUrl: png(1) };
+  const out = buildThreadMessages({ ...base, history: [{ role: "user", content: "u" }, odd], userMessage: "n" });
+  assert.equal(out[2].content, "a");
+});
+
+test("with no images anywhere the output is exactly what it was before images existed", () => {
+  const out = buildThreadMessages({ ...base, history: [{ role: "assistant", content: "REVIEW" }], userMessage: "q" });
+  assert.ok(out.every((m) => typeof m.content === "string"));
 });
