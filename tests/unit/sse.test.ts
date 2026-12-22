@@ -123,3 +123,19 @@ test("mergeUsage: a later usage chunk fills gaps but never erases what an earlie
   assert.deepEqual(mergeUsage(first, { promptTokens: 11, completionTokens: 21, costUsd: 0.003 }), { promptTokens: 11, completionTokens: 21, costUsd: 0.003 });
   assert.deepEqual(mergeUsage({ promptTokens: null, completionTokens: null, costUsd: null }, first), first);
 });
+
+test("finish_reason length (the token cap was hit) gives a truncated event, after the text of the same chunk", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.push(chunk({ choices: [{ delta: { content: "tail" }, finish_reason: "length" }] })), [
+    { type: "text", text: "tail" },
+    { type: "truncated" },
+  ]);
+  assert.deepEqual(p.push(chunk({ choices: [{ delta: { content: "" }, finish_reason: "length" }] })), [{ type: "truncated" }]);
+});
+
+test("a normal stop, a missing finish_reason or a null one is not truncated", () => {
+  const p = createSseParser();
+  assert.deepEqual(p.push(chunk({ choices: [{ delta: { content: "" }, finish_reason: "stop" }] })), []);
+  assert.deepEqual(p.push(chunk({ choices: [{ delta: { content: "x" }, finish_reason: null }] })), [{ type: "text", text: "x" }]);
+  assert.deepEqual(p.push(chunk({ choices: [{ delta: { content: "y" } }] })), [{ type: "text", text: "y" }]);
+});
