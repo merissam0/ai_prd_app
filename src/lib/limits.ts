@@ -12,7 +12,12 @@ export const DAILY_REPLY_CAP = 40;
 export const MAX_PRDS_PER_USER = 50;
 /** How many recent chat messages are sent to the model with the latest PRD version. */
 export const CONTEXT_MESSAGES = 20;
-export const MAX_REPLY_TOKENS = 2_000;
+/**
+ * Output cap for one reply, hidden reasoning tokens included. 2,000 was too low: reasoning plus a long review exceeded it and
+ * replies were cut off (a review is about 1,500 visible tokens). 4,000 is about 33 s at the measured ~120 tokens a second,
+ * inside AI_TIMEOUT_MS; do not go much higher without raising that budget (a reply that times out saves nothing).
+ */
+export const MAX_REPLY_TOKENS = 4_000;
 /**
  * The reply endpoint (src/app/api/prds/[id]/reply/route.ts) sets `export const maxDuration = 60`; Next.js needs that as a
  * literal in the route file, so keep it equal to this. The model call must give up before the function is killed, or the

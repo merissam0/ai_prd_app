@@ -2,7 +2,7 @@ import "server-only";
 import { EMBEDDING_MODEL, parseEmbeddingResponse } from "@/lib/embedding-format";
 import { createSseParser, type StreamEvent } from "@/lib/sse";
 import type { ThreadMessage } from "@/lib/thread-messages";
-import { MAX_REPLY_TOKENS } from "@/lib/limits";
+import { buildCompletionBody } from "@/lib/completion-body";
 
 /** An OpenRouter HTTP failure. Carries only the status: never headers, the key, or the PRD text. */
 export class OpenRouterError extends Error {
@@ -40,7 +40,7 @@ export async function streamCompletion(messages: ChatMessage[], signal: AbortSig
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ model, messages, max_tokens: MAX_REPLY_TOKENS, stream: true }),
+    body: JSON.stringify(buildCompletionBody(model, messages)),
     signal,
     cache: "no-store",
   });

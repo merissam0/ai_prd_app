@@ -77,7 +77,7 @@ Decisions that differ from or add to the plan above:
   foreign keys, so without this a user could attach their own rows to another user's PRD.
 - **Immutable history.** `prd_versions` and `messages` have no update policy. A revision is a new row.
 - **Limits** (`src/lib/limits.ts`, with matching DB checks): PRD 40,000 characters, chat message 4,000, title 200,
-  custom rubric 4,000 (DB), 40 AI replies per user per UTC day, last 20 messages sent to the model, 2,000 reply tokens.
+  custom rubric 4,000 (DB), 40 AI replies per user per UTC day, last 20 messages sent to the model, 4,000 reply tokens (reasoning included; see AGENTS.md).
 - **Opening review is stored without its instruction.** When replaying history that starts with an assistant message,
   the opening instruction is restored in front of it. (A first attempt dropped the review from context; fixed.)
 - **Server Actions, not a chat route handler, for the slice.** Streaming (phase 5) adds a route handler.
