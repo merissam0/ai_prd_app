@@ -124,6 +124,9 @@ export function NewPrdForm() {
         <SubmitButton pendingText="Saving…">Get review</SubmitButton>
         <span className="text-xs text-muted">Max {MAX_PRD_CHARS.toLocaleString()} characters.</span>
       </div>
+      <p className="text-xs text-muted" data-testid="image-hint">
+        After the first review you can attach an image (such as a mockup) to a follow-up question.
+      </p>
     </form>
   );
 }

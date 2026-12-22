@@ -87,3 +87,9 @@ test("phone: tabs sit behind a menu button that opens, navigates and closes", as
   await expect(page).toHaveURL(/\/$/);
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
+
+test("the new-PRD page says that images can be attached to follow-up questions", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/prds/new");
+  await expect(page.getByTestId("image-hint")).toHaveText(/attach an image .* to a follow-up question/);
+});
