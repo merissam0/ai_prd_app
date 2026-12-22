@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { requireUser } from "@/lib/auth";
 import { toVectorLiteral } from "@/lib/embedding-format";
 import { extensionFor } from "@/lib/image-rules";
@@ -165,7 +166,8 @@ export async function addMessages(messages: NewMessage[]): Promise<void> {
   const { supabase, user } = await requireUser();
   const { error } = await supabase.from("messages").insert(
     messages.map((m) => ({
-      ...(m.id ? { id: m.id } : {}),
+      // Every row gets an id here: in one bulk insert, a row without the key would be sent as NULL, not the default.
+      id: m.id ?? randomUUID(),
       image_path: m.imagePath ?? null,
       image_mime: m.imageMime ?? null,
       user_id: user.id,
