@@ -84,3 +84,16 @@ order by grantee, table_name;
 select prosecdef as security_definer from pg_proc where proname = 'match_knowledge_chunks';
 select has_function_privilege('anon', 'public.match_knowledge_chunks(extensions.vector, integer)', 'execute')          as anon_can_execute,
        has_function_privilege('authenticated', 'public.match_knowledge_chunks(extensions.vector, integer)', 'execute') as authenticated_can_execute;
+
+-- 12) After the "message_images" migration: the bucket must be private (expect public = false, 4194304 bytes, three
+-- image types), there must be exactly three storage policies for it, all `authenticated` (select, insert, delete; no
+-- update, nothing for anon or public), and the limit trigger function must not be executable by anyone.
+select id, public, file_size_limit, allowed_mime_types from storage.buckets where id = 'message-images';
+
+select policyname, cmd, roles from pg_policies
+where schemaname = 'storage' and tablename = 'objects' and policyname like 'message images:%'
+order by policyname;
+
+select has_function_privilege('anon', 'public.enforce_image_limit()', 'execute')          as anon_can_execute,
+       has_function_privilege('authenticated', 'public.enforce_image_limit()', 'execute') as authenticated_can_execute;
+-- expected: false, false.

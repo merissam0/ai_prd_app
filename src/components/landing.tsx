@@ -4,7 +4,7 @@ import { PERSONA_LABELS } from "@/lib/schemas";
 import { ui } from "@/lib/ui";
 
 const STEPS = [
-  { title: "Paste or upload", text: "Paste a near-final PRD, or choose a PDF and check the extracted text. The reviewer reads text only." },
+  { title: "Paste or upload", text: "Paste a near-final PRD, or choose a PDF and check the extracted text. The PRD is read as text; later you can attach an image to a follow-up." },
   { title: "Get a first-pass review", text: "The opening review lists the biggest gaps first, each with a severity, the passage it is about, and a suggested fix, then the questions to answer before you share." },
   { title: "Add your product context", text: "Optionally add documents about your existing product. The reviewer checks your PRD against them and names the ones it consulted." },
   { title: "Talk it through", text: "Ask follow-ups, share your reasoning, or paste a fix. Choose the reviewer's lens when you add a PRD: " + Object.values(PERSONA_LABELS).join(", ") + "." },
