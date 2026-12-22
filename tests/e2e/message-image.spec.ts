@@ -134,4 +134,20 @@ test("a user attaches an image to a follow-up, the model sees it, it is private,
   }, prdId);
   expect(fake.status).toBe(400);
   expect(fake.body.message).toMatch(/PNG, JPEG or WebP/);
+
+  // Route rules, none of which reaches the model. Playwright's request client sends no Origin header (a browser always
+  // does for a cross-site form), so multipart without one must be refused; a body far over the limit is refused by its
+  // declared length; an unsupported content type is refused.
+  const png = solidPng(8, 8, [0, 0, 255]);
+  const noOrigin = await page.request.post(`/api/prds/${prdId}/reply`, {
+    multipart: { content: "hello", image: { name: "a.png", mimeType: "image/png", buffer: png } },
+  });
+  expect(noOrigin.status()).toBe(403);
+  const huge = await page.request.post(`/api/prds/${prdId}/reply`, {
+    headers: { origin: new URL(page.url()).origin },
+    multipart: { content: "hello", image: { name: "a.png", mimeType: "image/png", buffer: Buffer.alloc(5 * 1024 * 1024, 1) } },
+  });
+  expect(huge.status()).toBe(413);
+  const wrongType = await page.request.post(`/api/prds/${prdId}/reply`, { headers: { "content-type": "text/plain" }, data: "hello" });
+  expect(wrongType.status()).toBe(415);
 });
