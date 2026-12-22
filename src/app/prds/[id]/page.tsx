@@ -96,7 +96,19 @@ async function Thread({
               {m.role === "assistant" ? (
                 <MarkdownMessage>{m.content}</MarkdownMessage>
               ) : (
-                <p className="whitespace-pre-wrap">{m.content}</p>
+                <>
+                  {m.image_path && (
+                    // eslint-disable-next-line @next/next/no-img-element -- private, per-user, served by our own route
+                    <img
+                      src={`/api/images/${m.id}`}
+                      alt="Image attached to this message"
+                      loading="lazy"
+                      className="mb-2 max-h-64 rounded-lg"
+                      data-testid="message-image"
+                    />
+                  )}
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                </>
               )}
               {m.role === "assistant" && m.sources && m.sources.length > 0 && (
                 <p data-testid="sources" className="mt-2 text-xs text-muted">
