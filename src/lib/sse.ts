@@ -8,6 +8,8 @@ export type StreamEvent =
   | { type: "text"; text: string }
   | { type: "model"; model: string }
   | { type: "usage"; promptTokens: number | null; completionTokens: number | null; costUsd: number | null }
+  /** The model stopped because it reached the token cap (finish_reason "length"): the text is cut off. */
+  | { type: "truncated" }
   | { type: "error" }
   | { type: "done" };
 
@@ -57,6 +59,7 @@ function eventsFromJson(json: unknown): StreamEvent[] {
       costUsd: toCost(json.usage.cost),
     });
   }
+  if (choice?.finish_reason === "length") events.push({ type: "truncated" });
   if (json.error != null || choice?.finish_reason === "error") events.push({ type: "error" });
   return events;
 }

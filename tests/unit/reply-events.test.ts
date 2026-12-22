@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createReplyEventParser, encodeReplyEvent, type ReplyEvent } from "../../src/lib/reply-events.ts";
+import { createReplyEventParser, encodeReplyEvent, TRUNCATED_NOTE, withTruncationNote, type ReplyEvent } from "../../src/lib/reply-events.ts";
 
 const samples: ReplyEvent[] = [
   { t: "delta", text: "Hello" },
@@ -50,4 +50,11 @@ test("a notice event round-trips and one without a message is skipped", () => {
   const e: ReplyEvent = { t: "notice", message: "Your product documents could not be used for this reply." };
   assert.deepEqual(createReplyEventParser().push(encodeReplyEvent(e)), [e]);
   assert.deepEqual(createReplyEventParser().push('{"t":"notice"}\n{"t":"notice","message":5}\n'), []);
+});
+
+test("a cut-off reply gets the note after a blank line; a complete one is unchanged", () => {
+  assert.equal(withTruncationNote("Half a sentence and", true), `Half a sentence and\n\n${TRUNCATED_NOTE}`);
+  assert.equal(withTruncationNote("A whole answer.", false), "A whole answer.");
+  assert.match(TRUNCATED_NOTE, /length limit/);
+  assert.match(TRUNCATED_NOTE, /continue/i);
 });

@@ -11,6 +11,14 @@ export type ReplyEvent =
 
 const ERROR_CODES: readonly string[] = ["unavailable", "save_failed"];
 
+/** Added to a reply that stopped at the token cap, so a cut-off answer is never presented as a finished one. */
+export const TRUNCATED_NOTE = "*This reply reached the length limit and was cut off. Ask me to continue from where it stopped.*";
+
+/** The text to show and save: the note goes after a blank line when the reply was cut off. */
+export function withTruncationNote(text: string, truncated: boolean): string {
+  return truncated ? `${text}\n\n${TRUNCATED_NOTE}` : text;
+}
+
 export function encodeReplyEvent(e: ReplyEvent): string {
   return JSON.stringify(e) + "\n"; // JSON escapes newlines inside text, so one event is always one line
 }
