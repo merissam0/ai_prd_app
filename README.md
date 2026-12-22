@@ -10,6 +10,10 @@ The AI feature exists to help one kind of user (a PM about to share a near-final
 
 *The opening review of a sample PRD (made-up content, run on the development project). The reviewer is `anthropic/claude-sonnet-5.5`; every reply shows its model and token counts.*
 
+![A follow-up message with an attached image: the image shows in the thread, and the reply, written by a vision model, describes it, with model, token counts and cost under the reply](docs/images/image-input.png)
+
+*Image input (made-up test image, run on the development project): a plain red picture attached to a follow-up question. The reviewer sees the image and answers from it; the reply line shows the model, token counts and the cost OpenRouter reported.*
+
 - **Sign up, sign in, sign out, reset a forgotten password.** Email and password through Supabase Auth, with a show/hide eye on password fields.
 - **Add a PRD** by pasting text or choosing a PDF. A PDF's text is extracted in the browser and shown for you to check and edit; the PDF itself is not uploaded or stored. The PRD itself is read as **text only** (no images, designs or tables); images can be attached to follow-up messages (next item).
 - **Pick a reviewer lens** when you add the PRD: Skeptical CTO, Customer, or Engineer.
@@ -155,12 +159,13 @@ Titles and dates come from the repository's merged pull requests (32 at the time
 | [#33](https://github.com/merissam0/ai_prd_app/pull/33) | feat: show the cost OpenRouter reports for each reply | 2026-12-21 | `docs/reviews/2026-12-22-cost-review.md` |
 | [#34](https://github.com/merissam0/ai_prd_app/pull/34) | feat: attach an image to a follow-up message | 2026-12-22 | `docs/reviews/2026-12-22-images-review.md` |
 | [#35](https://github.com/merissam0/ai_prd_app/pull/35) | feat: hint on the new-PRD page that images can be attached to follow-ups | 2026-12-22 | none recorded (one-line text change) |
+| [#36](https://github.com/merissam0/ai_prd_app/pull/36) | docs: screenshot of image input in the README | 2026-12-22 | none recorded (docs only) |
 
 Optional tasks done: **model shown per reply** (each reply shows a readable model name and its token counts when they were recorded), **cost per reply** (the cost OpenRouter reports for that call, shown next to the token counts, e.g. `$0.0123`; stored in `messages.cost_usd`; it is OpenRouter's number, not a calculation, replies saved before this feature show tokens only, the small document-search call is not included, and failed or cut-off replies are never saved, so what they cost is not shown), **streaming replies** (see "How the AI feature works"), **deployed to Vercel** (the live URL above), **Playwright tests** (`npm run test:e2e`, see "Browser tests"), **classic RAG over the user's product documents** (see "How the AI feature works"), and the **cross-user privacy tests** (`tests/integration/`, now also covering the documents). Not done: a remaining-replies indicator or a running total (the daily cap itself is enforced in the database), agentic RAG. Image attachments (multimodal input) were built and then removed on purpose (see "Not built, and known limits").
 
 ## How it was built
 
-Each feature went on its own branch and merged through a pull request (35 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (a public repository). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
+Each feature went on its own branch and merged through a pull request (36 merged in total at the time of writing). **Click through the pull request history here:** [merged pull requests in the development repository](https://github.com/merissam0/ai_prd_app/pulls?q=is%3Apr+is%3Amerged) (a public repository). The pull requests themselves exist only in that repository; this repository has the same commits. Before each PR an `ai-code-reviewer` pass ran, and most later PRs also had a security review; the reports are recorded in `docs/reviews/`, along with what was fixed and what was deliberately left. `AGENTS.md` keeps the generated Next.js notes and adds app-specific rules for future work.
 
 ## Not built, and known limits
 
