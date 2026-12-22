@@ -6,7 +6,7 @@ import { sniffImage } from "@/lib/image-rules";
 import { remainingMs } from "@/lib/deadline";
 import { AI_TIMEOUT_MS, MAX_IMAGE_BYTES } from "@/lib/limits";
 import { configuredModel, OpenRouterError, streamCompletion } from "@/lib/openrouter";
-import { encodeReplyEvent, TRUNCATED_NOTE, withTruncationNote, type ReplyErrorCode } from "@/lib/reply-events";
+import { encodeReplyEvent, withTruncationNote, type ReplyErrorCode } from "@/lib/reply-events";
 import { originAllowed, requestKind } from "@/lib/request-guard";
 import type { ImageMime } from "@/lib/limits";
 import { messageSchema } from "@/lib/schemas";
@@ -189,8 +189,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
       }
 
       // The model finished normally: the reply is paid for, so save it even if the client has just disconnected.
-      // One that stopped at the token cap is saved too, with a note saying it was cut off (shown now, kept in the text).
-      if (truncated) send(encodeReplyEvent({ t: "delta", text: `\n\n${TRUNCATED_NOTE}` }));
+      // One that stopped at the token cap is saved too, with a note saying it was cut off (kept in the saved text).
       try {
         const outcome = await saveReply(prepared, {
           content: withTruncationNote(text.trim(), truncated),
@@ -201,6 +200,8 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
         });
         // "discarded": another stream saved this PRD's opening review first. The page then shows that one.
         if (outcome === "discarded") console.error("[reply] opening review discarded: one already existed");
+        // The note is shown only once the reply is really saved, so it never sits next to a "could not be saved" error.
+        if (truncated && outcome === "saved") send(encodeReplyEvent({ t: "delta", text: withTruncationNote("", true) }));
         send(encodeReplyEvent({ t: "done" }));
       } catch (err) {
         console.error("[reply] save failed:", err instanceof Error ? err.message : "unknown error");
