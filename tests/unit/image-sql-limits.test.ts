@@ -51,3 +51,15 @@ test("the limit trigger function is revoked from public, anon and authenticated"
   assert.match(sql, /security invoker/i);
   assert.match(sql, /set search_path = ''/i);
 });
+
+test("an existing bucket with the same name is made private and limited too, not silently kept", () => {
+  assert.match(sql, /on conflict \(id\) do update set[\s\S]*?public = false/i);
+  assert.match(sql, /do update set[\s\S]*?file_size_limit = excluded\.file_size_limit/i);
+});
+
+test("image_path must have the exact shape <uuid>/<uuid>/<uuid>.<ext>, and the extension must match image_mime", () => {
+  assert.match(sql, /image_path ~ '\^\[0-9a-f-\]\{36\}\/\[0-9a-f-\]\{36\}\/\[0-9a-f-\]\{36\}\\\.\(png\|jpg\|webp\)\$'/i);
+  assert.match(sql, /image_mime = 'image\/png' and image_path ~ '\\\.png\$'/i);
+  assert.match(sql, /image_mime = 'image\/jpeg' and image_path ~ '\\\.jpg\$'/i);
+  assert.match(sql, /image_mime = 'image\/webp' and image_path ~ '\\\.webp\$'/i);
+});

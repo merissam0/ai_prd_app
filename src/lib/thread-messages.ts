@@ -6,8 +6,8 @@ export type ContentPart = { type: "text"; text: string } | { type: "image_url"; 
 /** Plain text, or text plus images (only for user turns that carry an image). */
 export type ThreadMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
-/** Text that stands in for an image the model is no longer sent (older than the newest few in the thread). */
-export const IMAGE_MARKER = "[An image was attached here and is no longer shown to you.]";
+/** Text that stands in for an image the model is not sent (older than the newest few in the thread, or not loadable). */
+export const IMAGE_MARKER = "[An image was attached here; it is not included in this request.]";
 
 export type HistoryItem = {
   role: "user" | "assistant";

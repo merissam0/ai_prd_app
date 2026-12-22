@@ -125,6 +125,11 @@ test("a message row needs image_path and image_mime together, an allowed type, t
   await refused(await post(userMessage(B, prdB, versionB, { image_path: ownPath(A, prdA), image_mime: "image/png" })), [400], CHECK); // A's folder
   await refused(await post({ ...userMessage(B, prdB, versionB, { image_path: ownPath(B, prdB), image_mime: "image/png" }), role: "assistant", persona: "cto" }), [400], CHECK);
   await refused(await post(userMessage(B, prdB, versionB, { image_path: "x".repeat(201), image_mime: "image/png" })), [400], CHECK);
+  // Shape: no `..`, no empty segment, not a made-up name, and the extension must match the type.
+  await refused(await post(userMessage(B, prdB, versionB, { image_path: `${B.id}/../${mid()}.png`, image_mime: "image/png" })), [400], CHECK);
+  await refused(await post(userMessage(B, prdB, versionB, { image_path: `${B.id}//${mid()}.png`, image_mime: "image/png" })), [400], CHECK);
+  await refused(await post(userMessage(B, prdB, versionB, { image_path: `${B.id}/${prdB}/photo.png`, image_mime: "image/png" })), [400], CHECK);
+  await refused(await post(userMessage(B, prdB, versionB, { image_path: ownPath(B, prdB), image_mime: "image/webp" })), [400], CHECK); // .png with webp
   const ok = await post(userMessage(B, prdB, versionB, { image_path: ownPath(B, prdB), image_mime: "image/png" }));
   assert.equal(ok.status, 201, await ok.clone().text());
 });

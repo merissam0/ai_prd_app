@@ -16,6 +16,9 @@ import { mergeUsage } from "@/lib/sse";
 // equal to MAX_FUNCTION_SECONDS in src/lib/limits.ts, and AI_TIMEOUT_MS below it.
 export const maxDuration = 60;
 
+/** Room for the message text and the multipart framing around an image of MAX_IMAGE_BYTES. */
+const MULTIPART_MARGIN_BYTES = 64 * 1024;
+
 const UNAVAILABLE = "The AI reviewer is unavailable right now. Please try again.";
 const SAVE_FAILED = "The reply was written but could not be saved. Please try again.";
 
@@ -31,7 +34,7 @@ function closeQuietly(controller: ReadableStreamDefaultController<Uint8Array>) {
   }
 }
 
-const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429 } as const;
+const STATUS_FOR_CHAT_ERROR = { notfound: 404, exists: 409, limit: 429, imagelimit: 409 } as const;
 
 /**
  * Streams the reviewer's reply for one PRD: the opening review (no body content) or a follow-up ({ content }).
@@ -58,6 +61,12 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
   // 2. Validate the input.
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) return problem(404, "notfound", "That PRD could not be found.");
+  // Refuse an obviously oversized body before reading it (formData() buffers the whole body). The margin covers the
+  // form's own framing and the message text.
+  const declaredLength = Number(headers.get("content-length"));
+  if (kind === "multipart" && declaredLength > MAX_IMAGE_BYTES + MULTIPART_MARGIN_BYTES) {
+    return problem(413, "invalid", "That image is too large.");
+  }
   let rawContent: unknown;
   let image: { bytes: Uint8Array; mime: ImageMime } | undefined;
   try {
@@ -112,7 +121,7 @@ export async function POST(request: Request, ctx: { params: Promise<{ id: string
     if (err instanceof OpenRouterError && classifyOpenRouterStatus(err.status) === "credits") {
       return problem(402, "credits", CREDITS_MESSAGE);
     }
-    if (err instanceof OpenRouterError && isImageRejection(err.status, prepared.image !== undefined)) {
+    if (err instanceof OpenRouterError && isImageRejection(err.status, prepared.requestHasImages)) {
       return problem(422, "invalid", IMAGE_UNSUPPORTED_MESSAGE);
     }
     return problem(502, "unavailable", UNAVAILABLE);

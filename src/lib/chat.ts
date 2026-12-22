@@ -1,7 +1,7 @@
 import "server-only";
 import { configuredModel, type ChatMessage } from "@/lib/openrouter";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
-import { DAILY_REPLY_CAP, SECTION_MAX_CHARS } from "@/lib/limits";
+import { DAILY_REPLY_CAP, MAX_IMAGES_PER_USER, SECTION_MAX_CHARS } from "@/lib/limits";
 import { randomUUID } from "node:crypto";
 import { buildContextBlock, sourcesOf, splitSections } from "@/lib/rag-text";
 import { DOCS_UNAVAILABLE_NOTICE } from "@/lib/reply-state";
@@ -9,6 +9,7 @@ import { retrieveContext } from "@/lib/retrieval";
 import { buildThreadMessages, imagesToSend, mayStillSave, type HistoryItem } from "@/lib/thread-messages";
 import {
   addMessages,
+  countMessageImages,
   downloadMessageImage,
   getPrdWithLatestVersion,
   listContextMessages,
@@ -20,7 +21,7 @@ import type { ImageMime } from "@/lib/limits";
 import type { Persona } from "@/lib/schemas";
 
 /** `code` lets callers answer with the right status and message. */
-export type ChatErrorCode = "notfound" | "limit" | "exists";
+export type ChatErrorCode = "notfound" | "limit" | "exists" | "imagelimit";
 
 export class ChatError extends Error {
   constructor(
@@ -40,6 +41,8 @@ export type PreparedReply = {
   messages: ChatMessage[];
   /** Set for a follow-up; omitted for the opening review (whose instruction is never saved). */
   userMessage?: string;
+  /** Some image (the new one or an older one from the thread) is part of the model request. */
+  requestHasImages: boolean;
   /** The image sent with a follow-up (already checked by magic bytes), stored when the reply is saved. */
   image?: { bytes: Uint8Array; mime: ImageMime };
   /** Known in advance because the image is stored under it. */
@@ -83,6 +86,14 @@ export async function prepareReply(
     throw new ChatError("This PRD already has a review.", "exists");
   }
 
+  // The database caps images per user, but only at save time, after the model would have been paid: say it up front.
+  if (image && (await countMessageImages()) >= MAX_IMAGES_PER_USER) {
+    throw new ChatError(
+      `You have reached the limit of ${MAX_IMAGES_PER_USER} images. Delete a PRD to free some, or send your message without an image.`,
+      "imagelimit",
+    );
+  }
+
   if (!(await reserveReply(configuredModel()))) {
     throw new ChatError(`Daily limit of ${DAILY_REPLY_CAP} AI replies reached. Try again tomorrow (UTC).`, "limit");
   }
@@ -93,16 +104,18 @@ export async function prepareReply(
 
   // Only the newest few images in the thread (plus this message's own) go to the model; download just those.
   const toSend = new Set(imagesToSend(history.map((m) => m.image_path !== null), image !== undefined));
-  const historyItems: HistoryItem[] = await Promise.all(
-    history.map(async (m, i) => {
-      const item: HistoryItem = { role: m.role, content: m.content, hasImage: m.image_path !== null };
-      if (toSend.has(i) && m.image_path && m.image_mime) {
-        const bytes = await downloadMessageImage(m.image_path);
-        if (bytes) item.imageDataUrl = toDataUrl(bytes, m.image_mime);
-      }
-      return item;
-    }),
-  );
+  // One at a time: each image is held as bytes and as a base64 string, so parallel downloads would peak at all four.
+  const historyItems: HistoryItem[] = [];
+  for (const [i, m] of history.entries()) {
+    const item: HistoryItem = { role: m.role, content: m.content, hasImage: m.image_path !== null };
+    if (toSend.has(i) && m.image_path && m.image_mime) {
+      const bytes = await downloadMessageImage(m.image_path);
+      if (bytes) item.imageDataUrl = toDataUrl(bytes, m.image_mime);
+      else console.error("[chat] a stored image could not be loaded for the model");
+    }
+    historyItems.push(item);
+  }
+  const requestHasImages = image !== undefined || historyItems.some((m) => m.imageDataUrl !== undefined);
 
   const messages = buildThreadMessages({
     system: systemPrompt(prd.persona, version.content, version.version_number, buildContextBlock(matches)),
@@ -119,6 +132,7 @@ export async function prepareReply(
     messages,
     userMessage,
     image,
+    requestHasImages,
     userMessageId: randomUUID(),
     isOpeningReview,
     askedAt: new Date(),

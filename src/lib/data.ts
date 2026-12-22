@@ -210,7 +210,13 @@ export async function countPrds(): Promise<number> {
 export async function deletePrd(prdId: string): Promise<void> {
   const { supabase } = await requireUser();
   // The stored images are not removed by the database cascade: list them first, delete the PRD, then clean up.
-  const { data: imageRows } = await supabase.from("messages").select("image_path").eq("prd_id", prdId).not("image_path", "is", null);
+  const { data: imageRows, error: listError } = await supabase
+    .from("messages")
+    .select("image_path")
+    .eq("prd_id", prdId)
+    .not("image_path", "is", null);
+  // Without the list the images could never be found again, so do not delete the PRD blind.
+  if (listError) throw new Error(`deletePrd failed: ${listError.code}`);
   const { error } = await supabase.from("prds").delete().eq("id", prdId);
   if (error) throw new Error(`deletePrd failed: ${error.code}`);
   const paths = (imageRows ?? []).flatMap((r) => (typeof r.image_path === "string" ? [r.image_path] : []));
@@ -246,9 +252,22 @@ export async function downloadMessageImage(path: string): Promise<Uint8Array | n
 /** Best effort: failures are logged by name and never thrown (the caller has already done what matters). */
 export async function removeMessageImages(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.storage.from(IMAGE_BUCKET).remove(paths);
+    if (error) console.error("[data] removing message images failed:", error.name);
+  } catch {
+    // requireUser() redirects (throws) on a dead session; cleanup must never replace the caller's own outcome.
+    console.error("[data] removing message images failed: no valid session");
+  }
+}
+
+/** How many messages with an image the signed-in user has (for the friendly check before the paid call). */
+export async function countMessageImages(): Promise<number> {
   const { supabase } = await requireUser();
-  const { error } = await supabase.storage.from(IMAGE_BUCKET).remove(paths);
-  if (error) console.error("[data] removing message images failed:", error.name);
+  const { count, error } = await supabase.from("messages").select("id", { count: "exact", head: true }).not("image_path", "is", null);
+  if (error) throw new Error(`countMessageImages failed: ${error.code}`);
+  return count ?? 0;
 }
 
 /** The stored path and type of one message's image, or null (no image, or not the signed-in user's message). */

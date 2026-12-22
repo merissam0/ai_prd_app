@@ -120,7 +120,10 @@ export function MessageForm({
           error={imageError}
           disabled={busy || done}
           onPick={onPick}
-          onRemove={() => setImage(null)}
+          onRemove={() => {
+            if (image) URL.revokeObjectURL(image.url); // never sent, so nothing else shows it
+            setImage(null);
+          }}
         />
         {state.status === "error" && (
           <p role="alert" className="text-sm text-danger-text">
