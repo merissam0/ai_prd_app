@@ -2,11 +2,21 @@ import "server-only";
 import { configuredModel, type ChatMessage } from "@/lib/openrouter";
 import { OPENING_INSTRUCTION, systemPrompt } from "@/lib/prompts";
 import { DAILY_REPLY_CAP, SECTION_MAX_CHARS } from "@/lib/limits";
+import { randomUUID } from "node:crypto";
 import { buildContextBlock, sourcesOf, splitSections } from "@/lib/rag-text";
 import { DOCS_UNAVAILABLE_NOTICE } from "@/lib/reply-state";
 import { retrieveContext } from "@/lib/retrieval";
-import { buildThreadMessages, mayStillSave } from "@/lib/thread-messages";
-import { addMessages, getPrdWithLatestVersion, listContextMessages, reserveReply } from "@/lib/data";
+import { buildThreadMessages, imagesToSend, mayStillSave, type HistoryItem } from "@/lib/thread-messages";
+import {
+  addMessages,
+  downloadMessageImage,
+  getPrdWithLatestVersion,
+  listContextMessages,
+  removeMessageImages,
+  reserveReply,
+  uploadMessageImage,
+} from "@/lib/data";
+import type { ImageMime } from "@/lib/limits";
 import type { Persona } from "@/lib/schemas";
 
 /** `code` lets callers answer with the right status and message. */
@@ -30,6 +40,10 @@ export type PreparedReply = {
   messages: ChatMessage[];
   /** Set for a follow-up; omitted for the opening review (whose instruction is never saved). */
   userMessage?: string;
+  /** The image sent with a follow-up (already checked by magic bytes), stored when the reply is saved. */
+  image?: { bytes: Uint8Array; mime: ImageMime };
+  /** Known in advance because the image is stored under it. */
+  userMessageId: string;
   isOpeningReview: boolean;
   askedAt: Date;
   /** Titles of the product documents whose passages were given to the model (may be empty). */
@@ -38,6 +52,10 @@ export type PreparedReply = {
   notice?: string;
 };
 
+
+function toDataUrl(bytes: Uint8Array, mime: string): string {
+  return `data:${mime};base64,${Buffer.from(bytes).toString("base64")}`;
+}
 
 /**
  * Everything that must be true BEFORE the model is called, in the order that matters:
@@ -49,7 +67,11 @@ export type PreparedReply = {
  * - `userMessage` omitted: the opening review, only allowed on an empty thread.
  * Throws ChatError("notfound" | "exists" | "limit").
  */
-export async function prepareReply(prdId: string, userMessage?: string): Promise<PreparedReply> {
+export async function prepareReply(
+  prdId: string,
+  userMessage?: string,
+  image?: { bytes: Uint8Array; mime: ImageMime },
+): Promise<PreparedReply> {
   const found = await getPrdWithLatestVersion(prdId); // null if missing or owned by someone else
   if (!found) throw new ChatError("That PRD could not be found.", "notfound");
   const { prd, version } = found;
@@ -69,11 +91,25 @@ export async function prepareReply(prdId: string, userMessage?: string): Promise
   const queries = isOpeningReview ? splitSections(version.content) : [`${prd.title}\n${userMessage}`.slice(0, SECTION_MAX_CHARS)];
   const { matches, failed } = await retrieveContext(queries);
 
+  // Only the newest few images in the thread (plus this message's own) go to the model; download just those.
+  const toSend = new Set(imagesToSend(history.map((m) => m.image_path !== null), image !== undefined));
+  const historyItems: HistoryItem[] = await Promise.all(
+    history.map(async (m, i) => {
+      const item: HistoryItem = { role: m.role, content: m.content, hasImage: m.image_path !== null };
+      if (toSend.has(i) && m.image_path && m.image_mime) {
+        const bytes = await downloadMessageImage(m.image_path);
+        if (bytes) item.imageDataUrl = toDataUrl(bytes, m.image_mime);
+      }
+      return item;
+    }),
+  );
+
   const messages = buildThreadMessages({
     system: systemPrompt(prd.persona, version.content, version.version_number, buildContextBlock(matches)),
     openingInstruction: OPENING_INSTRUCTION,
-    history,
+    history: historyItems,
     userMessage,
+    userImageDataUrl: image ? toDataUrl(image.bytes, image.mime) : undefined,
   });
 
   return {
@@ -82,6 +118,8 @@ export async function prepareReply(prdId: string, userMessage?: string): Promise
     persona: prd.persona,
     messages,
     userMessage,
+    image,
+    userMessageId: randomUUID(),
     isOpeningReview,
     askedAt: new Date(),
     sources: sourcesOf(matches),
@@ -103,23 +141,44 @@ export async function saveReply(
     const now = await listContextMessages(p.prdId);
     if (!mayStillSave({ isOpeningReview: true, messagesNow: now.length })) return "discarded";
   }
-  await addMessages([
-    ...(p.userMessage
-      ? [{ prdId: p.prdId, versionId: p.versionId, role: "user" as const, content: p.userMessage, createdAt: p.askedAt }]
-      : []),
-    {
-      prdId: p.prdId,
-      versionId: p.versionId,
-      role: "assistant",
-      persona: p.persona,
-      content: reply.content,
-      model: reply.model,
-      promptTokens: reply.promptTokens,
-      completionTokens: reply.completionTokens,
-      costUsd: reply.costUsd,
-      sources: p.sources,
-      createdAt: new Date(),
-    },
-  ]);
+  // The image is stored first (under the message's id); if saving the messages then fails, it is removed again.
+  let imagePath: string | undefined;
+  if (p.image && p.userMessage) {
+    imagePath = await uploadMessageImage({ prdId: p.prdId, messageId: p.userMessageId, bytes: p.image.bytes, mime: p.image.mime });
+  }
+  try {
+    await addMessages([
+      ...(p.userMessage
+        ? [
+            {
+              id: p.userMessageId,
+              prdId: p.prdId,
+              versionId: p.versionId,
+              role: "user" as const,
+              content: p.userMessage,
+              imagePath,
+              imageMime: imagePath ? p.image?.mime : undefined,
+              createdAt: p.askedAt,
+            },
+          ]
+        : []),
+      {
+        prdId: p.prdId,
+        versionId: p.versionId,
+        role: "assistant",
+        persona: p.persona,
+        content: reply.content,
+        model: reply.model,
+        promptTokens: reply.promptTokens,
+        completionTokens: reply.completionTokens,
+        costUsd: reply.costUsd,
+        sources: p.sources,
+        createdAt: new Date(),
+      },
+    ]);
+  } catch (err) {
+    if (imagePath) await removeMessageImages([imagePath]);
+    throw err;
+  }
   return "saved";
 }
